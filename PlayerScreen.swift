@@ -45,8 +45,12 @@ final class PlayerModel: NSObject, ObservableObject {
     var netLevel: NetLevel {
         stalls = stalls.filter { Date().timeIntervalSince($0) < 120 }
         let w = netWaiting
-        if w > 3 || stalls.count >= 2 { return .bad }
-        if stalls.count == 1 || w > 1 { return .mid }
+        if w > 3 { return .bad }
+        if w > 1 { return .mid }
+        // Läuft das Bild wieder ruhig, gleich wieder „gut“ zeigen (nicht erst nach 2 Minuten)
+        let calm = stalls.last.map { Date().timeIntervalSince($0) } ?? .infinity
+        if stalls.count >= 2 && calm < 20 { return .bad }
+        if !stalls.isEmpty && calm < 45 { return .mid }
         return netStarted ? .good : .wait
     }
 
