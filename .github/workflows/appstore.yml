@@ -112,10 +112,11 @@ jobs:
           python3 -m pip install --quiet "pyjwt[crypto]" 2>/dev/null || python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]"
           if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.einreichen }}" = "true" ]; then
             python3 scripts/appstore_submit.py
+            # öffentlicher TestFlight-Link braucht die Beta-Prüfung von Apple: nur zusammen mit dem Einreichen
+            python3 scripts/testflight_public.py || echo "::warning::TestFlight-Link konnte nicht aktualisiert werden"
           else
-            echo "::notice::Nur TestFlight – nicht zur App-Store-Prüfung eingereicht"
+            echo "::notice::Nur TestFlight (interne Tester) – Apple prüft nichts"
           fi
-          python3 scripts/testflight_public.py || echo "::warning::TestFlight-Link konnte nicht aktualisiert werden"
 
       - name: Fehler anzeigen
         if: failure()
