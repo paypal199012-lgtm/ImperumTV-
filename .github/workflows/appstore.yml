@@ -33,6 +33,7 @@ jobs:
       WHATS_NEW: |
         • Multi-View: bis zu 4 Sender gleichzeitig – auf der Startseite unter MULTI-VIEW.
         • Filme und Serien auf Wunsch in VLC, Infuse, Outplayer oder nPlayer öffnen.
+        • Live TV läuft jetzt mit VLC: auch sehr große Sender (60 Bilder pro Sekunde) starten zuverlässig und laufen flüssig.
         • Live TV: Liegt das Bild zurück, springt ein Knopf direkt zum Live-Bild.
         • iPhone: kleinere Schrift in Live TV, Filme und Serien – mehr auf einen Blick.
         • Mac: Breitbild-Fenster, frei vergrößerbar, in normaler Größe wie am Computer – mit Lautstärke-Regler im Player.

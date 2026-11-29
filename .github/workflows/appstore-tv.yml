@@ -35,6 +35,7 @@ jobs:
         • „Verpasst?“: Sendungen der letzten Tage von Anfang an schauen (bei Sendern mit Aufzeichnung).
         • Erinnerungen: im Programm eine spätere Sendung mit OK merken – ImperumTV fragt zum Start, ob umgeschaltet wird.
         • Support-Chat direkt am Apple TV (Einstellungen → Konto).
+        • Fernhilfe deutlich schneller: Der Support sieht dein Bild nahezu sofort.
         • Fernbedienung: Wischen und leichtes Tippen lösen nichts mehr aus Versehen aus, Bildformat-Auswahl wirkt sofort.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
