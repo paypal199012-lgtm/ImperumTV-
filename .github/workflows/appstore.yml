@@ -36,7 +36,7 @@ jobs:
         • Live TV: Liegt das Bild zurück, springt ein Knopf direkt zum Live-Bild.
         • iPhone: kleinere Schrift in Live TV, Filme und Serien – mehr auf einen Blick.
         • Mac: Breitbild-Fenster, frei vergrößerbar, in normaler Größe wie am Computer – mit Lautstärke-Regler im Player.
-        • Favoriten: Die Anzahl neben „★ Favoriten“ ist sofort aktuell.
+        • Favoriten: Die Anzahl in der Kategorie Favoriten ist sofort aktuell.
         • iPad: auch in geteilter Ansicht und im Fenstermodus.
         • Fehlerbehebungen und Verbesserungen.
     steps:
