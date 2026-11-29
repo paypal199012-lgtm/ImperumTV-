@@ -341,7 +341,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         if #available(iOS 13.0, *) { capsObj["hdr"] = AVPlayer.eligibleForHDRPlayback }
         let caps = (try? JSONSerialization.data(withJSONObject: capsObj)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
         let buffer = UserDefaults.standard.string(forKey: "web.buffer") ?? "normal"
-        let engine = UserDefaults.standard.string(forKey: "web.liveEngine") ?? "exo"
+        let engine = UserDefaults.standard.string(forKey: "web.liveEngine") ?? "vlc"
         let vodEngine = UserDefaults.standard.string(forKey: "web.vodEngine") ?? "exo"
         return """
         (function () {
@@ -547,7 +547,7 @@ final class NativePlayer {
 
     private var bufferMode: String { UserDefaults.standard.string(forKey: "web.buffer") ?? "normal" }
     /// „exo“ = automatisch (Apple-Player, bei Problemen VLC), „apple“ = nur Apple-Player, „vlc“ = immer VLC
-    private var liveEngine: String { UserDefaults.standard.string(forKey: "web.liveEngine") ?? "exo" }
+    private var liveEngine: String { UserDefaults.standard.string(forKey: "web.liveEngine") ?? "vlc" }
     private var vodEngine: String { UserDefaults.standard.string(forKey: "web.vodEngine") ?? "exo" }
 
     // ---------- Fläche ----------
