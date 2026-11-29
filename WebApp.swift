@@ -89,6 +89,8 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
+        // Fläche unterhalb der Seite: sonst hellgrau (fiel auf dem Mac als grauer Balken unten auf)
+        if #available(iOS 15.0, *) { web.underPageBackgroundColor = .clear }
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
