@@ -130,6 +130,21 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         super.viewDidLayoutSubviews()
         web.frame = contentArea
         player.relayout(in: contentArea, full: view.bounds)
+        macViewport()
+    }
+
+    /// Mac: Die Oberfläche ist für 1920 Pixel Breite gebaut (fester Viewport). Beim Ziehen des Fensters skaliert der Mac
+    /// das aber nicht mit – Inhalt bliebe klein oder würde riesig. Deshalb dort die echte Fenstergröße melden;
+    /// app.js rechnet die Oberfläche dann selbst passend (wie am PC).
+    private var macVPWidth: CGFloat = 0
+    private func macViewport(force: Bool = false) {
+        guard ProcessInfo.processInfo.isiOSAppOnMac, web != nil else { return }
+        let w = web.bounds.width.rounded()
+        guard w > 100, force || w != macVPWidth else { return }
+        macVPWidth = w
+        js("(function(){var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=\(Int(w)), initial-scale=1, maximum-scale=1, user-scalable=no');try{window.dispatchEvent(new Event('resize'));}catch(e){}})()")
+        // nach dem Umstellen noch einmal nachmessen lassen (Fenster-Animation)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.js("try{window.dispatchEvent(new Event('resize'))}catch(e){}") }
     }
 
     /// Fläche für die Oberfläche: links/rechts nicht unter die Notch bzw. die runden Ecken
@@ -257,6 +272,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        macViewport(force: true)
         webView.evaluateJavaScript("location.href + ' | body=' + document.body.innerHTML.length + ' | app=' + (document.getElementById('app') ? document.getElementById('app').innerHTML.length : -1) + ' | w=' + innerWidth + 'x' + innerHeight") { r, e in
             NSLog("[ImperumTV-Web] geladen: %@ %@", "\(r ?? "")", "\(e?.localizedDescription ?? "")")
         }
