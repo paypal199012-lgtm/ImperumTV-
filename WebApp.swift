@@ -44,6 +44,9 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
     private var macSized = false
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // Fensterfläche, die die App nicht bedeckt (z. B. unter der Titelleiste im Vollbild), schwarz statt grau
+        view.window?.backgroundColor = .black
+        view.superview?.backgroundColor = .black
         guard ProcessInfo.processInfo.isiOSAppOnMac, !macSized, let scene = view.window?.windowScene else { return }
         macSized = true
         scene.sizeRestrictions?.minimumSize = CGSize(width: 640, height: 360)

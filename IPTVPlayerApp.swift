@@ -28,6 +28,7 @@ struct IPTVPlayerApp: App {
         WindowGroup {
             WebRootView()
                 .ignoresSafeArea()
+                .background(Color.black.ignoresSafeArea())
                 .preferredColorScheme(.dark)
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
