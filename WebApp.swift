@@ -256,6 +256,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = (a.first as? Bool) ?? true
         case "openUrl": if let u = URL(string: s(0)) { UIApplication.shared.open(u) }
         case "liveCatchUp": player.catchUpLive()
+        case "setVolume": player.setVolume(Float(max(0, min(1, d(0)))))
         case "mvOpen":
             player.stop()                       // normaler Player aus: Multi-View braucht die Leitung
             if multi == nil {
@@ -402,6 +403,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             externalPlayers: function () { return S.ext || '[]'; },
             openExternal: P('openExternal'),
             mvAvailable: function () { return true; },
+            setVolume: P('setVolume'),
             isMac: function () { return \(ProcessInfo.processInfo.isiOSAppOnMac ? "true" : "false"); },
             mvOpen: P('mvOpen'), mvRect: P('mvRect'), mvClose: P('mvClose'), mvAudio: P('mvAudio'), mvCloseAll: P('mvCloseAll')
           };
@@ -598,6 +600,7 @@ final class NativePlayer {
 
     private func playAV(_ url: URL) {
         useVLC = false
+        av.volume = volume
         avView.isHidden = false; vlcView.isHidden = true
         let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         let item = AVPlayerItem(asset: asset)
@@ -656,6 +659,8 @@ final class NativePlayer {
         vlc.media = media
         applyGravity()
         vlc.play()
+        // Lautstärke: VLC übernimmt sie erst, wenn der Ton läuft
+        for t in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.applyVolume() } }
         setBuffering(true)
         vlcTimer?.invalidate()
         vlcLastT = -1
@@ -752,6 +757,20 @@ final class NativePlayer {
     func catchUpLive() {
         guard active, isLive, !useVLC, let r = av.currentItem?.seekableTimeRanges.last?.timeRangeValue, r.end.seconds.isFinite else { return }
         av.seek(to: CMTime(seconds: max(0, r.end.seconds - 4), preferredTimescale: 600)) { [weak self] _ in self?.av.play() }
+    }
+
+    // ---------- Lautstärke (Mac: Regler in der Leiste) ----------
+    private var volume: Float = (UserDefaults.standard.object(forKey: "web.volume") as? Float) ?? 1
+
+    func setVolume(_ v: Float) {
+        volume = v
+        UserDefaults.standard.set(v, forKey: "web.volume")
+        applyVolume()
+    }
+
+    private func applyVolume() {
+        av.volume = volume
+        if useVLC { vlc.audio?.volume = Int32((volume * 100).rounded()) }
     }
 
     func seekTo(_ sec: Double) {
