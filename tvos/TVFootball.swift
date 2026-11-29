@@ -20,23 +20,30 @@ struct FMatch: Decodable, Identifiable, Hashable {
     let a: FTeam
     let sc: [Int?]
     let mn: String?
+    let ti: String?
+    let sub: String?
+    /// Rennen, Kampfabend, Show … (ohne zwei Mannschaften)
+    var isEvent: Bool { h.n.isEmpty && a.n.isEmpty }
+    var title: String { isEvent ? (ti ?? "") : h.display + " – " + a.display }
 
     var date: Date { Date(timeIntervalSince1970: t / 1000) }
     var isLive: Bool { ["IN_PLAY", "PAUSED", "LIVE", "EXTRA_TIME", "PENALTY_SHOOTOUT", "SUSPENDED"].contains(s) }
     var isOver: Bool { s == "FINISHED" || s == "AWARDED" }
     var hasScore: Bool { sc.count == 2 && sc[0] != nil && sc[1] != nil && (isLive || isOver || date <= Date()) }
 
-    enum CodingKeys: String, CodingKey { case id, c, t, s, h, a, sc, mn }
+    enum CodingKeys: String, CodingKey { case id, c, t, s, h, a, sc, mn, ti, sub }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: CodingKeys.self)
         if let i = try? k.decode(Int.self, forKey: .id) { id = String(i) } else { id = (try? k.decode(String.self, forKey: .id)) ?? UUID().uuidString }
         c = (try? k.decode(String.self, forKey: .c)) ?? ""
         t = (try? k.decode(Double.self, forKey: .t)) ?? 0
         s = (try? k.decode(String.self, forKey: .s)) ?? ""
-        h = try k.decode(FTeam.self, forKey: .h)
-        a = try k.decode(FTeam.self, forKey: .a)
+        h = (try? k.decode(FTeam.self, forKey: .h)) ?? FTeam(n: "", s: "", l: nil)
+        a = (try? k.decode(FTeam.self, forKey: .a)) ?? FTeam(n: "", s: "", l: nil)
         sc = (try? k.decode([Int?].self, forKey: .sc)) ?? [nil, nil]
         mn = try? k.decode(String.self, forKey: .mn)
+        ti = try? k.decode(String.self, forKey: .ti)
+        sub = try? k.decode(String.self, forKey: .sub)
     }
     static func == (l: FMatch, r: FMatch) -> Bool { l.id == r.id && l.s == r.s && l.sc == r.sc && l.mn == r.mn }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -59,9 +66,13 @@ private struct FResponse: Decodable {
     let ok: Bool
     let error: String?
     let matches: [FMatch]?
+    let leagues: [[String]]?
 }
 
 enum FB {
+    /// Sportarten wie in der App (Eishockey = alle Ligen, auch NHL und DEL)
+    static let sports: [(String, String)] = [("fb", "Fußball"), ("ice", "Eishockey"), ("nba", "Basketball · NBA"), ("nfl", "Football · NFL"),
+        ("f1", "Formel 1"), ("ufc", "UFC"), ("tennis", "Tennis"), ("wwe", "Wrestling · WWE")]
     static let leagues: [(String, String)] = [("", "Alle"), ("__live", "● Jetzt live"), ("BL1", "Bundesliga"), ("BL2", "2. Bundesliga"),
         ("DFB", "DFB-Pokal"), ("CL", "Champions League"), ("EL", "Europa League"), ("ECL", "Conference League"), ("PL", "Premier League"),
         ("SA", "Serie A"), ("SB", "Serie B"), ("PD", "LaLiga"), ("FL1", "Ligue 1")]
@@ -81,14 +92,35 @@ enum FB {
         case "SB": return Color(red: 0.18, green: 0.49, blue: 0.20)
         case "PD": return Color(red: 0.88, green: 0.25, blue: 0.23)
         case "FL1": return Color(red: 0.07, green: 0.19, blue: 0.37)
-        default: return Color.gray
+        case "NHL": return Color(rgb: 0x2b3a67)
+        case "DEL": return Color(rgb: 0x0d5aa7)
+        case "NBA": return Color(rgb: 0xc8102e)
+        case "NFL": return Color(rgb: 0x013369)
+        case "F1": return Color(rgb: 0xe10600)
+        case "UFC": return Color(rgb: 0x8b0000)
+        case "ATP": return Color(rgb: 0x1d4f91)
+        case "WTA": return Color(rgb: 0x6a1b9a)
+        case "WWE": return Color(rgb: 0x333333)
+        default: return Color(rgb: 0x4a4a52)
         }
+    }
+
+    /// Kurzes Schild für unbekannte Ligen („Schweden · SHL“ → „SHL“)
+    static func shortName(_ code: String, _ label: String?) -> String {
+        if let s = short[code] { return s }
+        if let l = label, !l.isEmpty {
+            let part = (l.components(separatedBy: "·").last ?? l).trimmingCharacters(in: .whitespaces)
+            let word = part.components(separatedBy: " ").first ?? part
+            return String(word.prefix(6)).uppercased()
+        }
+        return String(code.prefix(6))
     }
 
     private static let stop: Set<String> = ["club", "real", "borussia", "united", "city", "sporting", "athletic", "atletico", "olympique",
         "stade", "calcio", "football", "fussball", "hotspur", "albion", "wanderers", "deportivo", "racing", "union", "saint", "paris",
         "germain", "munchen", "internazionale", "milano", "town", "county", "rovers", "villa", "palace", "forest", "ham", "hove",
-        "sport", "sports", "verein", "olympic", "dynamo", "balompie", "futbol"]
+        "sport", "sports", "verein", "olympic", "dynamo", "balompie", "futbol", "women", "ladies", "damen", "frauen", "hockey", "eishockey",
+        "junior", "grand", "prix", "grosser", "preis", "fight", "night", "event", "live"]
 
     static func fold(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_DE"))
@@ -137,8 +169,19 @@ enum FB {
         }
     }
 
-    /// Sender, die beide Vereine im Namen tragen
+    /// Sender, die beide Vereine im Namen tragen – bei Rennen/Kampfabenden: die Wörter des Titels
     static func channels(_ m: FMatch, _ idx: [Indexed]) -> [TVItem] {
+        if m.isEvent {
+            let tw = words(FTeam(n: m.ti ?? "", s: "", l: nil))
+            if tw.isEmpty { return [] }
+            let need = min(2, tw.count)
+            var out: [TVItem] = []
+            for it in idx where tw.filter({ has(it.f, $0) }).count >= need {
+                out.append(it.item)
+                if out.count >= 20 { break }
+            }
+            return out
+        }
         let hw = words(m.h), aw = words(m.a)
         if hw.isEmpty || aw.isEmpty { return [] }
         let teamYouth = isYouth(fold(m.h.n + " " + m.a.n))
@@ -157,11 +200,16 @@ final class FootballData: ObservableObject {
     @Published var matches: [FMatch] = []
     @Published var error: String?
     @Published var loading = false
+    @Published var leagues: [(String, String)] = []
     private var loadedAt = Date.distantPast
+    private(set) var sport = "fb"
 
-    func load(force: Bool = false) async {
+    func load(force: Bool = false, sport sp: String? = nil) async {
+        if let sp = sp, sp != sport { sport = sp; matches = []; leagues = []; error = nil; loadedAt = .distantPast }
         if !force && Date().timeIntervalSince(loadedAt) < 60 && !matches.isEmpty { return }
-        guard let url = URL(string: RemoteConfig.website + "api/fussball") else { return }
+        let want = sport
+        let path = want == "fb" ? "api/fussball" : "api/sport?s=" + want
+        guard let url = URL(string: RemoteConfig.website + path) else { return }
         loading = true
         defer { loading = false }
         do {
@@ -170,12 +218,19 @@ final class FootballData: ObservableObject {
             req.timeoutInterval = 20
             let (data, _) = try await URLSession.shared.data(for: req)
             let res = try JSONDecoder().decode(FResponse.self, from: data)
+            guard want == sport else { return }          // inzwischen andere Sportart gewählt
             if res.ok, let list = res.matches {
                 matches = list.sorted { $0.t < $1.t }
+                if want == "fb" { leagues = Array(FB.leagues.dropFirst(2)) }
+                else {
+                    var l = (res.leagues ?? []).compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
+                    for m in matches where !l.contains(where: { $0.0 == m.c }) { l.append((m.c, m.c)) }
+                    leagues = l
+                }
                 error = nil
                 loadedAt = Date()
             } else {
-                error = res.error == "nokey" ? "Der Fußball-Spielplan ist noch nicht eingerichtet." : "Der Spielplan ist gerade nicht erreichbar."
+                error = res.error == "nokey" ? "Der Spielplan ist noch nicht eingerichtet." : "Der Spielplan ist gerade nicht erreichbar."
             }
         } catch {
             if matches.isEmpty { self.error = "Der Spielplan ist gerade nicht erreichbar. Bitte später noch einmal versuchen." }
@@ -189,9 +244,10 @@ struct FootballScreen: View {
     @EnvironmentObject var engine: PlayerEngine
     @StateObject private var data = FootballData()
 
-    enum F: Hashable { case lg(String), m(String) }
+    enum F: Hashable { case sp(String), lg(String), m(String) }
     @FocusState private var focus: F?
     @State private var league = ""
+    @AppStorage("tv.sport") private var sport = "fb"
     @State private var idx: [FB.Indexed] = []
     @State private var found: [String: [TVItem]] = [:]
     @State private var choose: (FMatch, [TVItem])?
@@ -202,6 +258,11 @@ struct FootballScreen: View {
             if league == "__live" { return m.isLive }
             return league.isEmpty || m.c == league
         }
+    }
+
+    private var leagueRows: [(String, String)] {
+        let head: [(String, String)] = [("", "Alle"), ("__live", "● Jetzt live")]
+        return head + data.leagues
     }
 
     private var days: [(String, [FMatch])] {
@@ -219,13 +280,19 @@ struct FootballScreen: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            ScreenTitle(text: "Fußball")
+            ScreenTitle(text: FB.sports.first(where: { $0.0 == sport })?.1 ?? "Sport")
             Text("OK: Sender suchen und abspielen").font(UI.font(24)).foregroundColor(UI.muted)
                 .place(1100, 44, 570, 34, alignment: .topTrailing)
 
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(FB.leagues, id: \.0) { lg in
+                    SectionHead(text: "Sportart")
+                    ForEach(FB.sports, id: \.0) { sp in
+                        CatRow(name: sp.1, active: sport == sp.0) { pick(sp.0) }
+                            .remoteFocused($focus, equals: .sp(sp.0))
+                    }
+                    SectionHead(text: "Liga").padding(.top, 10)
+                    ForEach(leagueRows, id: \.0) { lg in
                         let n = lg.0 == "__live" ? data.matches.filter(\.isLive).count : (lg.0.isEmpty ? data.matches.count : data.matches.filter { $0.c == lg.0 }.count)
                         CatRow(name: lg.1, count: n, active: league == lg.0) { league = lg.0 }
                             .remoteFocused($focus, equals: .lg(lg.0))
@@ -242,7 +309,7 @@ struct FootballScreen: View {
                     } else if let e = data.error, data.matches.isEmpty {
                         Text(e).font(UI.font(28)).foregroundColor(UI.muted).padding(40)
                     } else if list.isEmpty {
-                        Text(league == "__live" ? "Gerade läuft kein Spiel." : "Keine Spiele").font(UI.font(28)).foregroundColor(UI.muted).padding(40)
+                        Text(league == "__live" ? "Gerade läuft nichts." : "Keine Termine in den nächsten Tagen").font(UI.font(28)).foregroundColor(UI.muted).padding(40)
                     }
                     ForEach(days, id: \.0) { day in
                         SectionHead(text: day.0).padding(.top, 10)
@@ -268,7 +335,7 @@ struct FootballScreen: View {
         .onChange(of: focus) { _, f in if case .lg(let l)? = f { league = l } }
         .task {
             idx = FB.index(store.live)
-            await data.load()
+            await data.load(sport: sport)
             recompute()
             // während Spiele laufen: alle 60 s neu laden (Spielstand)
             while !Task.isCancelled {
@@ -279,6 +346,12 @@ struct FootballScreen: View {
             }
         }
         .onExitCommand(perform: choose != nil ? { choose = nil } : nil)
+    }
+
+    private func pick(_ sp: String) {
+        guard sp != sport else { return }
+        sport = sp; league = ""; found = [:]
+        Task { await data.load(sport: sp); recompute() }
     }
 
     private func recompute() {
@@ -296,19 +369,27 @@ struct FootballScreen: View {
         return Button { open(m) } label: {
             HStack(spacing: 18) {
                 Text(time).font(.system(size: 26, weight: .bold).monospacedDigit()).frame(width: 90, alignment: .leading)
-                Text(FB.short[m.c] ?? m.c).font(UI.font(17, .heavy)).foregroundColor(.white)
+                Text(FB.shortName(m.c, data.leagues.first(where: { $0.0 == m.c })?.1)).font(UI.font(17, .heavy)).foregroundColor(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(RoundedRectangle(cornerRadius: 6).fill(FB.color(m.c)))
                     .frame(width: 92, alignment: .leading)
-                team(m.h, right: true)
-                Text(m.hasScore ? "\(m.sc[0] ?? 0) : \(m.sc[1] ?? 0)" : "–")
-                    .font(.system(size: 30, weight: .bold).monospacedDigit())
-                    .foregroundColor(m.isLive ? Color(rgb: 0xff6b5e) : UI.muted)
-                    .frame(width: 110)
-                team(m.a, right: false)
+                if m.isEvent {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(m.ti ?? "").font(UI.font(26, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                        if let sub = m.sub, !sub.isEmpty { Text(sub).font(UI.font(19)).foregroundColor(UI.muted).lineLimit(1) }
+                    }
+                    .frame(width: 750, alignment: .leading)
+                } else {
+                    team(m.h, right: true)
+                    Text(m.hasScore ? "\(m.sc[0] ?? 0) : \(m.sc[1] ?? 0)" : "–")
+                        .font(.system(size: 30, weight: .bold).monospacedDigit())
+                        .foregroundColor(m.isLive ? Color(rgb: 0xff6b5e) : UI.muted)
+                        .frame(width: 110)
+                    team(m.a, right: false)
+                }
                 VStack(alignment: .trailing, spacing: 4) {
                     if !m.stateText.isEmpty {
-                        Text(m.stateText).font(UI.font(20, .bold)).foregroundColor(m.isLive ? Color(rgb: 0xff6b5e) : UI.muted)
+                        Text(sport != "fb" && m.s == "PAUSED" ? "PAUSE" : m.stateText).font(UI.font(20, .bold)).foregroundColor(m.isLive ? Color(rgb: 0xff6b5e) : UI.muted)
                     }
                     if let ch = chs.first {
                         Text("▶ " + ch.name + (chs.count > 1 ? "  +\(chs.count - 1)" : "")).font(UI.font(20, .semibold))
@@ -345,7 +426,8 @@ struct FootballScreen: View {
     private func open(_ m: FMatch) {
         let chs = found[m.id] ?? FB.channels(m, idx)
         if chs.isEmpty {
-            show("Kein Sender in deiner Liste trägt „\(m.h.display)“ und „\(m.a.display)“ im Namen.")
+            show(m.isEvent ? "Kein Sender in deiner Liste trägt „\(m.ti ?? "")“ im Namen."
+                 : "Kein Sender in deiner Liste trägt „\(m.h.display)“ und „\(m.a.display)“ im Namen.")
             return
         }
         if chs.count == 1 { play(chs[0], chs); return }
@@ -356,7 +438,7 @@ struct FootballScreen: View {
         ZStack {
             Color.black.opacity(0.65)
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(m.h.display) – \(m.a.display)").font(UI.font(34, .bold)).foregroundColor(UI.gold)
+                Text(m.title).font(UI.font(34, .bold)).foregroundColor(UI.gold)
                 Text("Welcher Sender?").font(UI.font(24)).foregroundColor(UI.muted).padding(.bottom, 10)
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 6) {

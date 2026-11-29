@@ -1,0 +1,50 @@
+{
+  "id": "apple-alles-dabei",
+  "title": "Apple TV & iPad: jetzt alles dabei",
+  "version": "Apple TV 1.8 · iPhone 1.15",
+  "hook": {
+    "h": "Apple TV kann<br>jetzt mehr.",
+    "s": "Sport, Chat, Verpasst? und mehr.",
+    "art": { "type": "logo" }
+  },
+  "scenes": [
+    {
+      "n": "NEU 1",
+      "h": "Alle Sportarten.",
+      "s": "Fußball, Eishockey, Basketball, Formel 1 – mit Spielstand.",
+      "art": { "type": "cards", "items": [
+        { "t": "Nordhafen – Eisberg 2:1", "v": "Eishockey · LIVE 2. Drittel", "ok": true, "icon": "🏒" },
+        { "t": "Kapstadt Comets – Rio Rays", "v": "Basketball · heute 02:00", "icon": "🏀" },
+        { "t": "Großer Preis von Sonnental", "v": "Formel 1 · Sonntag 14:00", "icon": "🏁" }
+      ] }
+    },
+    {
+      "n": "NEU 2",
+      "h": "Sendung verpasst?",
+      "s": "Bei Sendern mit Aufzeichnung: von Anfang an schauen.",
+      "art": { "type": "cards", "items": [
+        { "t": "↺ Verpasst?", "v": "Sender Eins · letzte 7 Tage", "ok": true, "icon": "↺" },
+        { "t": "Gestern 20:15", "v": "Der große Abendfilm", "icon": "▶" }
+      ] }
+    },
+    {
+      "n": "NEU 3",
+      "h": "Erinnern lassen.",
+      "s": "Im Programm OK auf eine spätere Sendung – 🔔 ImperumTV sagt Bescheid.",
+      "art": { "type": "tv", "screen": "pitch", "badge": "Sender Sport 1", "toast": "🔔 Jetzt: Finale – umschalten?", "toastAt": 1.2 }
+    },
+    {
+      "n": "NEU 4",
+      "h": "Support-Chat<br>& Multi-View.",
+      "s": "Am Apple TV schreiben – am iPad 4 Sender gleichzeitig.",
+      "art": { "type": "phone", "title": "Multi-View", "ok": "Ton: Fenster 1", "screen": "pitch", "rows": [["Sender Eins", "Sender Zwei"], ["Sender Drei", "Sender Vier"]] }
+    }
+  ],
+  "end": {
+    "h": "Einfach updaten.",
+    "s": "Kostenlos im App Store."
+  },
+  "caption": "Apple TV, iPhone & iPad können jetzt fast alles wie Android 🍏📺 Alle Sportarten, „Verpasst?“, Erinnerungen, Support-Chat und Multi-View am iPad.",
+  "hashtags": "#appletv #ipad #iphone #smarttv #livetv #techtipps #fyp",
+  "music": "kalimba"
+}

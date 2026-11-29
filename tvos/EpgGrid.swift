@@ -37,6 +37,8 @@ struct EpgScreen: View {
     @State private var epg: [Int: [EPGEntry]] = [:]
     @State private var selCh: TVItem?
     @State private var selEntry: EPGEntry?
+    @ObservedObject private var reminders = Reminders.shared
+    @State private var note: String?
 
     private var base: Date {
         let now = TVTime.now.timeIntervalSince1970 + shift * 60
@@ -70,6 +72,11 @@ struct EpgScreen: View {
             timeHeader.place(gridX, 462, 1440, 30)
             grid.place(0, 500, 1920, 530)
             footer.place(40, 1034, 1840, 36)
+            if let n = note {
+                Text(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
+                    .background(Capsule().fill(.black.opacity(0.85))).overlay(Capsule().stroke(UI.tan(0.5), lineWidth: 1.5))
+                    .place(0, 940, 1920, 70, alignment: .center)
+            }
         }
         .frame(width: 1920, height: 1080)
         .defaultFocus($focus, .ch(channels.first?.id ?? 0))
@@ -298,9 +305,10 @@ struct EpgScreen: View {
 
     private func cell(_ c: TVItem, _ e: EPGEntry, width: CGFloat) -> some View {
         let now = isNow(e)
-        return Button { full(c) } label: {
+        let later = (e.start ?? .distantPast) > TVTime.now
+        return Button { if later { remind(c, e) } else { full(c) } } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(e.title).font(UI.font(21, .bold)).lineLimit(1)
+                Text((reminders.has(c, e.start) ? "🔔 " : "") + e.title).font(UI.font(21, .bold)).lineLimit(1)
                 Text("\(fmt(e.start)) – \(fmt(e.end))").font(UI.font(16)).foregroundColor(now ? UI.gold : UI.muted)
             }
             .padding(.horizontal, 14)
@@ -319,13 +327,19 @@ struct EpgScreen: View {
 
     private var footer: some View {
         HStack(spacing: 34) {
-            hint("◀ ▶", "Zeit"); hint("▲ ▼", "Sender"); hint("OK", "Ansehen"); hint("Menü", "Zurück")
+            hint("◀ ▶", "Zeit"); hint("▲ ▼", "Sender"); hint("OK", "Ansehen · spätere Sendung: 🔔 Erinnern"); hint("Menü", "Zurück")
             Spacer()
         }
     }
 
     private func hint(_ k: String, _ t: String) -> some View {
         (Text(k + " ").font(UI.font(21, .bold)).foregroundColor(UI.text) + Text(t).font(UI.font(21)).foregroundColor(UI.muted))
+    }
+
+    private func remind(_ c: TVItem, _ e: EPGEntry) {
+        let t = reminders.toggle(c, e)
+        note = t
+        Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if note == t { note = nil } }
     }
 
     private func full(_ c: TVItem) {

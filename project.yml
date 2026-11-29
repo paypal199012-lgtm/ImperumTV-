@@ -46,6 +46,13 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
         UIRequiresFullScreen: false
+        LSApplicationQueriesSchemes:
+          - vlc-x-callback
+          - vlc
+          - infuse
+          - outplayer
+          - nplayer-http
+          - nplayer-https
         UIBackgroundModes:
           - audio
         NSAppTransportSecurity:

@@ -33,6 +33,8 @@ final class PlayerEngine: ObservableObject {
 
     @Published var item: TVItem?
     @Published var kind: MediaKind = .live
+    /// Nachschauen einer Sendung: nicht in „Weiterschauen“ merken
+    var noResume = false
     @Published var title = ""
     @Published var buffering = false
     @Published var playing = false
@@ -165,6 +167,7 @@ final class PlayerEngine: ObservableObject {
     func play(_ url: URL, item: TVItem, kind: MediaKind, title: String? = nil, art: Art? = nil, fallback: URL? = nil,
               startAt: Double = 0, keepAltState: Bool = false, forceVLC: Bool = false, forceApple: Bool = false) {
         self.fallback = fallback
+        noResume = false
         error = nil
         if !keepAltState { triedAlt = []; originalId = item.id; lastAVError = nil }
         vodWatch?.cancel()
@@ -427,7 +430,7 @@ final class PlayerEngine: ObservableObject {
 
     /// Aktueller Stand für „Weiterschauen“
     func saveResume(_ book: ResumeBook, source: String) {
-        guard let it = item, kind != .live, duration > 0 else { return }
+        guard let it = item, kind != .live, duration > 0, !noResume else { return }
         if kind == .series, index < episodes.count {
             let e = episodes[index]
             let n = index + 1 < episodes.count ? episodes[index + 1] : nil

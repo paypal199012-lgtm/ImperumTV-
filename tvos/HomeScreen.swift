@@ -34,7 +34,7 @@ struct HomeScreen: View {
                     tile("continue", "resume", "WEITERSCHAUEN") { nav.push(.continueWatching) }
                 }
                 tile("favs", "star", "FAVORITEN") { nav.push(.favorites) }
-                tile("football", "ball", "FUSSBALL") { nav.push(.football) }
+                tile("football", "ball", "SPORT") { nav.push(.football) }
                 tile("settings", "gear", "EINSTELLUNGEN") { nav.push(.settings) }
             }
             .place(0, 771, 1920, 126, alignment: .center)

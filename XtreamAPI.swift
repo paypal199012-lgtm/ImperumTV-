@@ -65,17 +65,30 @@ struct CategoryDTO: Decodable {
     }
 }
 
+struct ArchiveEntry: Identifiable, Hashable {
+    var id: String { ts }
+    let title: String
+    let desc: String
+    let start: Date
+    let end: Date
+    let ts: String
+}
+
 struct LiveStreamDTO: Decodable {
     let streamId: Int
     let name: String
     let icon: String?
     let categoryId: String?
+    /// Tage zum Nachschauen (0 = kein Archiv)
+    let archiveDays: Int
 
     enum CodingKeys: String, CodingKey {
         case streamId = "stream_id"
         case name
         case icon = "stream_icon"
         case categoryId = "category_id"
+        case archive = "tv_archive"
+        case archiveDuration = "tv_archive_duration"
     }
 
     init(from decoder: Decoder) throws {
@@ -84,6 +97,8 @@ struct LiveStreamDTO: Decodable {
         name = c.optionalString(.name) ?? ""
         icon = c.optionalString(.icon)
         categoryId = c.optionalString(.categoryId)
+        let on = ((try? c.flexibleInt(.archive)) ?? 0) == 1 || ((try? c.decode(Bool.self, forKey: .archive)) ?? false)
+        archiveDays = on ? max(0, (try? c.flexibleInt(.archiveDuration)) ?? 0) : 0
     }
 }
 
@@ -409,6 +424,32 @@ struct XtreamAPI {
             let desc = Self.decodeBase64((item["description"] as? String) ?? "")
             return EPGEntry(title: title, start: start, end: end, desc: desc.isEmpty ? nil : desc)
         }
+    }
+
+    /// Vergangene Sendungen zum Nachschauen (neueste zuerst); ts = Startzeit, wie der Server sie kennt („2026-11-14:20-15“)
+    func archiveEPG(streamId: Int, days: Int) async throws -> [ArchiveEntry] {
+        let data = try await request(action: "get_simple_data_table", extra: ["stream_id": String(streamId)])
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let list = json["epg_listings"] as? [[String: Any]] else { return [] }
+        let now = Date(), from = now.addingTimeInterval(-Double(max(1, days)) * 86400)
+        let re = try? NSRegularExpression(pattern: #"^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})"#)
+        let out: [ArchiveEntry] = list.compactMap { item in
+            let title = Self.decodeBase64((item["title"] as? String) ?? "")
+            guard !title.isEmpty, let s = Double("\(item["start_timestamp"] ?? "")"), let e = Double("\(item["stop_timestamp"] ?? "")") else { return nil }
+            let start = Date(timeIntervalSince1970: s), end = Date(timeIntervalSince1970: e)
+            guard end <= now, start >= from, end > start else { return nil }
+            if let h = item["has_archive"], "\(h)" == "0" { return nil }
+            let raw = (item["start"] as? String) ?? ""
+            guard let m = re?.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)), m.numberOfRanges == 4,
+                  let d = Range(m.range(at: 1), in: raw), let hh = Range(m.range(at: 2), in: raw), let mm = Range(m.range(at: 3), in: raw) else { return nil }
+            let desc = Self.decodeBase64((item["description"] as? String) ?? "")
+            return ArchiveEntry(title: title, desc: desc, start: start, end: end, ts: "\(raw[d]):\(raw[hh])-\(raw[mm])")
+        }
+        return out.sorted { $0.start > $1.start }
+    }
+
+    func timeshiftURL(id: Int, start: String, minutes: Int, ext: String) -> URL? {
+        URL(string: "\(account.server)/timeshift/\(credentialsPath)/\(minutes)/\(start)/\(id).\(ext)")
     }
 
     static func decodeBase64(_ s: String) -> String {

@@ -33,6 +33,8 @@ struct TVItem: Identifiable, Hashable {
     var added: Int = 0
     /// Genres als Bitmaske (GenreMask), soweit der Anbieter sie in der Liste mitliefert
     var g: Int = 0
+    /// Live: Tage zum Nachschauen beim Anbieter (0 = keine Aufzeichnung)
+    var arch: Int = 0
 }
 
 // MARK: - Demo (freie Testvideos, wie auf Android)
@@ -368,7 +370,7 @@ final class TVStore: ObservableObject {
             let cats = try await api.categories("get_live_categories")
             let streams = try await api.liveStreams()
             liveCats = cats.map { TVCat(id: $0.id, name: $0.name) }
-            live = streams.map { TVItem(id: $0.streamId, name: $0.name, cat: $0.categoryId ?? "", art: Art.from($0.icon)) }
+            live = streams.map { TVItem(id: $0.streamId, name: $0.name, cat: $0.categoryId ?? "", art: Art.from($0.icon), arch: $0.archiveDays) }
             mergeCache = [:]; mergeTagCache = [:]
         } catch {
             message = "Die Wiedergabeliste konnte nicht geladen werden: \(error.localizedDescription)"
@@ -515,6 +517,19 @@ final class TVStore: ObservableObject {
     }
 
     private var infoCache: [Int: MediaInfo] = [:]
+
+    // MARK: Nachschauen („Verpasst?“)
+
+    func archive(_ item: TVItem) async -> [ArchiveEntry]? {
+        guard case .xtream(let acc, _) = source, item.arch > 0 else { return [] }
+        return try? await client(acc).archiveEPG(streamId: item.id, days: item.arch)
+    }
+
+    func archiveURL(_ item: TVItem, _ e: ArchiveEntry) -> URL? {
+        guard case .xtream(let acc, _) = source else { return nil }
+        let minutes = max(1, Int((e.end.timeIntervalSince(e.start) / 60).rounded(.up)) + 2)
+        return client(acc).timeshiftURL(id: item.id, start: e.ts, minutes: minutes, ext: liveExt == "ts" ? "ts" : "m3u8")
+    }
 
     func clearCache() {
         epgCache = [:]; infoCache = [:]

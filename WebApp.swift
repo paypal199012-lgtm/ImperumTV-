@@ -33,6 +33,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
     private var web: WKWebView!
     private let scheme = AppScheme()
     private lazy var player = NativePlayer(host: playerHost)
+    private var multi: MultiPlayer?
     private var stateTimer: Timer?
     private var lastState = ""
 
@@ -135,6 +136,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         super.viewDidLayoutSubviews()
         web.frame = contentArea
         player.relayout(in: contentArea, full: view.bounds)
+        multi?.relayout(in: contentArea)
         macViewport()
     }
 
@@ -253,6 +255,28 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             }
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = (a.first as? Bool) ?? true
         case "openUrl": if let u = URL(string: s(0)) { UIApplication.shared.open(u) }
+        case "liveCatchUp": player.catchUpLive()
+        case "mvOpen":
+            player.stop()                       // normaler Player aus: Multi-View braucht die Leitung
+            if multi == nil {
+                let m = MultiPlayer(parent: view, below: web)
+                m.event = { [weak self] i, ev, info in
+                    guard let d = try? JSONSerialization.data(withJSONObject: ["i": i, "ev": ev, "info": info]),
+                          let t = String(data: d, encoding: .utf8) else { return }
+                    self?.js("window.__androidMv && window.__androidMv(\(t))")
+                }
+                multi = m
+            }
+            multi?.open(Int(d(0)), s(1), CGRect(x: d(2), y: d(3), width: d(4), height: d(5)), in: contentArea)
+        case "mvRect": multi?.rect(Int(d(0)), CGRect(x: d(1), y: d(2), width: d(3), height: d(4)), in: contentArea)
+        case "mvClose": multi?.close(Int(d(0)))
+        case "mvAudio": multi?.setAudio(Int(d(0)))
+        case "mvCloseAll": multi?.closeAll(); multi = nil
+        case "openExternal":
+            // Film/Folge in einem anderen Player öffnen (VLC, Infuse …); klappt es nicht, meldet die Oberfläche das
+            let target = ExternalPlayers.link(pkg: s(1), url: s(0))
+            if let u = target { UIApplication.shared.open(u) { [weak self] ok in self?.js("window.__androidExternal && window.__androidExternal(-1, 0, false, \(ok ? "false" : "true"))") } }
+            else { js("window.__androidExternal && window.__androidExternal(-1, 0, false, true)") }
         case "log":
             NSLog("[ImperumTV-Web] %@", s(0))
             #if DEBUG
@@ -319,7 +343,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         (function () {
           var S = window.__abState = { playing: false, pos: 0, dur: 0, kbps: 0, audio: '[]', text: '[]',
             version: \(ver), device: \(Self.jsString(device)), mk: \(Self.jsString(ids.mac + "|" + ids.key)),
-            caps: \(Self.jsString(caps)), buffer: \(Self.jsString(buffer)), engine: \(Self.jsString(engine)), vodEngine: \(Self.jsString(vodEngine)), tz: \(TimeZone.current.secondsFromGMT() / 60) };
+            caps: \(Self.jsString(caps)), ext: \(Self.jsString(ExternalPlayers.installedJSON())), buffer: \(Self.jsString(buffer)), engine: \(Self.jsString(engine)), vodEngine: \(Self.jsString(vodEngine)), tz: \(TimeZone.current.secondsFromGMT() / 60) };
           function post(m, a) { try { window.webkit.messageHandlers.ab.postMessage({ m: m, a: a || [] }); } catch (e) {} }
           // Programmfehler der Oberfläche ins Protokoll der App (zum Prüfen im Simulator)
           window.addEventListener('error', function (e) { post('log', ['JS-Fehler: ' + e.message + ' @ ' + (e.filename || '') + ':' + e.lineno]); });
@@ -372,7 +396,13 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             setNextEngine: P('setNextEngine'),
             videoFrame: function (w, q) { post('videoFrame', [w, q]); },
             keepAwake: P('keepAwake'),
-            openUrl: P('openUrl')
+            openUrl: P('openUrl'),
+            liveBehindMs: function () { return S.lb || 0; },
+            liveCatchUp: function () { if (!(S.lb > 0)) return false; S.lb = 0; post('liveCatchUp'); return true; },
+            externalPlayers: function () { return S.ext || '[]'; },
+            openExternal: P('openExternal'),
+            mvAvailable: function () { return true; },
+            mvOpen: P('mvOpen'), mvRect: P('mvRect'), mvClose: P('mvClose'), mvAudio: P('mvAudio'), mvCloseAll: P('mvCloseAll')
           };
           // Anfragen an fremde Server (Anbieter, Fußball, Bilder-Listen) über die App: dort gibt es keine CORS-Sperre
           var of = window.fetch;
@@ -550,7 +580,7 @@ final class NativePlayer {
     }
 
     /// Live-Sender: der iPhone-Player kann HLS (.m3u8), aber keinen direkten TS-Strom
-    private static func asHLS(_ url: URL) -> URL {
+    static func asHLS(_ url: URL) -> URL {
         URL(string: url.absoluteString.replacingOccurrences(of: #"\.ts$"#, with: ".m3u8", options: .regularExpression)) ?? url
     }
 
@@ -709,6 +739,20 @@ final class NativePlayer {
         }
     }
 
+    /// Live (HLS): wie weit das Bild hinter dem neuesten Stand des Senders liegt
+    func liveBehindMs() -> Int {
+        guard active, isLive, !useVLC, let item = av.currentItem, let r = item.seekableTimeRanges.last?.timeRangeValue else { return 0 }
+        let end = r.end.seconds, now = av.currentTime().seconds
+        guard end.isFinite, now.isFinite, end > now else { return 0 }
+        let behind = end - now - 6          // der Apple-Player bleibt von sich aus ein paar Sekunden hinter dem Ende
+        return behind > 0 ? Int(behind * 1000) : 0
+    }
+
+    func catchUpLive() {
+        guard active, isLive, !useVLC, let r = av.currentItem?.seekableTimeRanges.last?.timeRangeValue, r.end.seconds.isFinite else { return }
+        av.seek(to: CMTime(seconds: max(0, r.end.seconds - 4), preferredTimescale: 600)) { [weak self] _ in self?.av.play() }
+    }
+
     func seekTo(_ sec: Double) {
         if useVLC { vlc.time = VLCTime(int: Int32(max(0, sec) * 1000)) }
         else { av.seek(to: CMTime(seconds: max(0, sec), preferredTimescale: 600)) }
@@ -795,7 +839,131 @@ final class NativePlayer {
                 if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = Int(e.observedBitrate / 1000) }
             }
         }
-        return ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC,
+        return ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
+    }
+}
+
+
+// =====================================================================
+// Andere Player für Filme und Serien (wie auf Android): VLC, Infuse, Outplayer, nPlayer
+// =====================================================================
+
+enum ExternalPlayers {
+    static let all: [(pkg: String, name: String, probe: String)] = [
+        ("vlc", "VLC", "vlc-x-callback://"), ("infuse", "Infuse", "infuse://"),
+        ("outplayer", "Outplayer", "outplayer://"), ("nplayer", "nPlayer", "nplayer-http://")
+    ]
+
+    static func installedJSON() -> String {
+        let l = all.filter { p in URL(string: p.probe).map { UIApplication.shared.canOpenURL($0) } ?? false }.map { ["pkg": $0.pkg, "name": $0.name] }
+        guard let d = try? JSONSerialization.data(withJSONObject: l), let s = String(data: d, encoding: .utf8) else { return "[]" }
+        return s
+    }
+
+    static func link(pkg: String, url: String) -> URL? {
+        let enc = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? url
+        switch pkg {
+        case "vlc": return URL(string: "vlc-x-callback://x-callback-url/stream?url=" + enc)
+        case "infuse": return URL(string: "infuse://x-callback-url/play?url=" + enc)
+        case "outplayer": return URL(string: "outplayer://" + url)
+        case "nplayer": return URL(string: "nplayer-" + url)
+        default: return nil
+        }
+    }
+}
+
+// =====================================================================
+// Multi-View (wie auf Android): bis zu 4 Live-Sender gleichzeitig, Ton aus einem Fenster
+// =====================================================================
+
+final class MultiPlayer {
+    private final class Slot {
+        let view = AVLayerView()
+        let player = AVPlayer()
+        var rect = CGRect.zero
+        var statusObs: NSKeyValueObservation?
+        var tcsObs: NSKeyValueObservation?
+        var endObs: Any?
+        var url = ""
+    }
+    private weak var parent: UIView?
+    private weak var below: UIView?
+    private var slots: [Slot?] = [nil, nil, nil, nil]
+    private var audio = 0
+    var event: ((Int, String, String) -> Void)?
+
+    init(parent: UIView, below: UIView) { self.parent = parent; self.below = below }
+
+    private func slot(_ i: Int) -> Slot {
+        if let s = slots[i] { return s }
+        let s = Slot()
+        s.view.backgroundColor = .black
+        s.view.isUserInteractionEnabled = false
+        s.view.playerLayer.player = s.player
+        s.view.playerLayer.videoGravity = .resizeAspect
+        s.player.automaticallyWaitsToMinimizeStalling = true
+        if let p = parent, let b = below { p.insertSubview(s.view, belowSubview: b) }
+        slots[i] = s
+        return s
+    }
+
+    func open(_ i: Int, _ url: String, _ r: CGRect, in bounds: CGRect) {
+        guard (0..<4).contains(i), var u = URL(string: url) else { event?(i, "error", "Ungültige Adresse"); return }
+        if url.contains("/live/") && u.pathExtension.lowercased() == "ts" { u = NativePlayer.asHLS(u) }
+        let s = slot(i)
+        s.url = url; s.rect = r
+        place(s, in: bounds)
+        s.view.isHidden = false
+        let item = AVPlayerItem(asset: AVURLAsset(url: u, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "ImperumTV/1.0 (iPhone)"]]))
+        item.preferredForwardBufferDuration = 6          // kleiner Vorrat je Fenster
+        item.preferredPeakBitRate = 0
+        s.statusObs = item.observe(\.status, options: [.new]) { [weak self] it, _ in
+            DispatchQueue.main.async {
+                if it.status == .readyToPlay { self?.event?(i, "ready", ""); self?.event?(i, "frame", "") }
+                else if it.status == .failed { self?.event?(i, "error", it.error?.localizedDescription ?? "") }
+            }
+        }
+        s.tcsObs = s.player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
+            DispatchQueue.main.async {
+                if p.timeControlStatus == .waitingToPlayAtSpecifiedRate { self?.event?(i, "buffer", "") }
+                else if p.timeControlStatus == .playing { self?.event?(i, "frame", "") }
+            }
+        }
+        if let o = s.endObs { NotificationCenter.default.removeObserver(o) }
+        s.endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in self?.event?(i, "end", "") }
+        s.player.replaceCurrentItem(with: item)
+        s.player.isMuted = i != audio
+        s.player.play()
+    }
+
+    private func place(_ s: Slot, in b: CGRect) {
+        s.view.frame = CGRect(x: b.minX + s.rect.minX * b.width, y: b.minY + s.rect.minY * b.height,
+                              width: max(1, s.rect.width * b.width), height: max(1, s.rect.height * b.height))
+    }
+
+    func rect(_ i: Int, _ r: CGRect, in bounds: CGRect) {
+        guard (0..<4).contains(i), let s = slots[i] else { return }
+        s.rect = r; place(s, in: bounds)
+    }
+
+    func relayout(in bounds: CGRect) { for s in slots.compactMap({ $0 }) { place(s, in: bounds) } }
+
+    func close(_ i: Int) {
+        guard (0..<4).contains(i), let s = slots[i] else { return }
+        s.statusObs = nil; s.tcsObs = nil
+        if let o = s.endObs { NotificationCenter.default.removeObserver(o); s.endObs = nil }
+        s.player.pause(); s.player.replaceCurrentItem(with: nil)
+        s.view.isHidden = true
+        s.url = ""
+    }
+
+    func setAudio(_ i: Int) {
+        audio = i
+        for (k, s) in slots.enumerated() { s?.player.isMuted = k != i }
+    }
+
+    func closeAll() {
+        for i in 0..<4 { close(i); slots[i]?.view.removeFromSuperview(); slots[i] = nil }
     }
 }

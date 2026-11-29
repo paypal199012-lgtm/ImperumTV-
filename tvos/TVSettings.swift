@@ -171,6 +171,7 @@ struct SettingsScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var engine: PlayerEngine
     @ObservedObject private var help = RemoteHelp.shared
+    @ObservedObject private var chat = SupportChat.shared
     @ObservedObject private var genres = GenreBook.shared
     @ObservedObject private var backup = Backup.shared
     @EnvironmentObject var resume: ResumeBook
@@ -265,6 +266,7 @@ struct SettingsScreen: View {
                     row("up", "Sicherung", backup.missing ? "nicht eingerichtet" : backup.lastText) { nav.push(.backup) }
                     row("list", "Was kann ImperumTV?", "") { nav.push(.guide) }
                     row("speed", "Gerät prüfen", DevCheck.saved.map { "Geprüft am " + Date(timeIntervalSince1970: $0.at).formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) } ?? "") { nav.push(.devcheck(false)) }
+                    row("list", "Support-Chat", chat.unread > 0 ? "\(chat.unread) neu" : "Schreib uns") { nav.push(.chat) }
                     row("shield", "Fernhilfe", help.on ? "Läuft · Code \(help.codeText)" : "Support hilft") {
                         if help.on { help.askingStop = true } else { help.asking = true }
                     }

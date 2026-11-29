@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool)
+    case home, live, epg, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem)
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -48,6 +48,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var help = RemoteHelp.shared
     @ObservedObject private var backup = Backup.shared
+    @ObservedObject private var reminders = Reminders.shared
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -57,6 +58,7 @@ struct RootView: View {
                 ClockView().place(1400, 24, 480, 70, alignment: .topTrailing)
             }
             HelpBanner().place(460, 14, 1000, 56, alignment: .top)
+            if nav.top != .chat { ChatBanner().place(360, 84, 1200, 60, alignment: .top) }
             // Übertragene Sicherung (Auswahl) und Meldungen der Sicherung außerhalb des Sicherungs-Bildschirms
             if nav.top != .backup {
                 if let c = backup.choice { BackupChooser(choice: c) }
@@ -103,6 +105,12 @@ struct RootView: View {
         .alert(help.message ?? "", isPresented: Binding(get: { help.message != nil }, set: { if !$0 { help.message = nil } })) {
             Button("OK", role: .cancel) {}
         }
+        .alert("🔔 Jetzt: \(reminders.due?.title ?? "")", isPresented: Binding(get: { reminders.due != nil }, set: { if !$0 { reminders.due = nil } })) {
+            Button("Umschalten") { if let r = reminders.due { switchTo(r) } }
+            Button("Nein, danke", role: .cancel) {}
+        } message: {
+            Text("Beginnt gerade auf \(reminders.due?.chName ?? "").")
+        }
         // Abgleich „Weiterschauen/Gesehen“: App wieder vorn, Startseite, Weiterschauen (höchstens einmal pro Minute)
         .onChange(of: phase) { _, p in
             if p == .active { resume.syncSoon(); Task { await TVTime.check(); await TVTime.detect(store) } } else if p == .background { resume.syncSoon(force: true, delay: 0) }
@@ -124,6 +132,8 @@ struct RootView: View {
             help.nav = nav; help.engine = engine; help.store = store
             if !TVStore.testMode { help.resume() }
             TVTime.load()
+            SupportChat.shared.start()                 // Antworten vom Support melden
+            Reminders.shared.start()                   // gemerkte Sendungen: beim Start fragen, ob umgeschaltet wird
             RemoteFlags.start(nav: nav, store: store)   // Befehle aus dem Admin schon während des Ladens abholen
             await store.start()
             // Uhrzeit und Programm prüfen (falsche Uhr, UTC-Zeitzone, verschobenes Anbieter-Programm)
@@ -166,7 +176,17 @@ struct RootView: View {
         case .backup: BackupScreen()
         case .guide: GuideScreen()
         case .devcheck(let f): DevCheckScreen(first: f)
+        case .chat: ChatScreen()
+        case .catchup(let ch): CatchupScreen(channel: ch)
         }
+    }
+
+    private func switchTo(_ r: Reminder) {
+        reminders.due = nil
+        guard let ch = store.live.first(where: { $0.id == r.ch }), let u = store.url(ch, .live) else { return }
+        engine.items = [ch]; engine.index = 0
+        engine.play(u, item: ch, kind: .live)
+        if nav.top != .player { nav.push(.player) }
     }
 
     private func leave() {
@@ -214,6 +234,7 @@ struct RootView: View {
             }
         case "favorites": nav.reset(.home); nav.push(.favorites)
         case "football": nav.reset(.home); nav.push(.football)
+        case "chat": nav.reset(.home); nav.push(.chat)
         case "profiles": nav.reset(.home); nav.push(.profiles)
         case "moviedetail": if let m = store.vod.first { nav.reset(.home); nav.push(.movies); nav.push(.movieDetail(m)) }
         default: nav.reset(.home)

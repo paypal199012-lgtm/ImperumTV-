@@ -295,6 +295,10 @@ struct LiveScreen: View {
             Button { showProgram.toggle() } label: { pill(showProgram ? "☰ Weniger" : "☰ Programm") }
                 .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
                 .remoteFocused($focus, equals: .prog)
+            if let it = info, it.arch > 0 {
+                Button { nav.push(.catchup(it)) } label: { pill("↺ Verpasst?") }
+                    .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
+            }
             if let g = group(of: info) {
                 Button { qualityFor = g } label: { pill("◎ " + store.qualityLabel(g.rep)) }
                     .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
