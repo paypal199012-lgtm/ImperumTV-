@@ -29,10 +29,10 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.14'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.15'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Live TV, Filme und Serien öffnen sich bei großen Listen schneller.
-        • Sport: Bei einem Spiel wechselst du im Player direkt zwischen den passenden Sendern.
+        • Mac: ImperumTV läuft jetzt im Breitbild-Fenster, das sich frei vergrößern lässt – auch im Vollbild.
+        • iPad: Die App funktioniert auch in geteilter Ansicht und im Fenstermodus.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4

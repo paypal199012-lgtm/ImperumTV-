@@ -38,7 +38,23 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { ProcessInfo.processInfo.isiOSAppOnMac ? .all : .landscape }
+
+    /// Mac (iPad-App auf dem Mac): einmal beim Start ein breites 16:9-Fenster statt des iPad-Formats, kleinste Größe festlegen
+    private var macSized = false
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard ProcessInfo.processInfo.isiOSAppOnMac, !macSized, let scene = view.window?.windowScene else { return }
+        macSized = true
+        scene.sizeRestrictions?.minimumSize = CGSize(width: 640, height: 360)
+        scene.sizeRestrictions?.maximumSize = CGSize(width: 10000, height: 10000)
+        if #available(iOS 16.0, *) {
+            let screen = scene.screen.bounds.size
+            let w = min(1600, max(960, screen.width * 0.8)), h = (w * 9 / 16).rounded()
+            let frame = CGRect(x: ((screen.width - w) / 2).rounded(), y: ((screen.height - h) / 2).rounded(), width: w, height: h)
+            scene.requestGeometryUpdate(.Mac(systemFrame: frame)) { err in NSLog("[ImperumTV-Web] Mac-Fenster: %@", err.localizedDescription) }
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
