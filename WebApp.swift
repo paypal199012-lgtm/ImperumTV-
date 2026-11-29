@@ -94,6 +94,9 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         if #available(iOS 15.0, *) { web.underPageBackgroundColor = .clear }
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
+        // Mac mit Maus: sonst zeigt macOS unten eine graue Bildlaufleiste (der „graue Balken“)
+        web.scrollView.showsHorizontalScrollIndicator = false
+        web.scrollView.showsVerticalScrollIndicator = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
         web.uiDelegate = self
