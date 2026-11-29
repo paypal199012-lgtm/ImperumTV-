@@ -32,6 +32,8 @@ final class RemoteHelp: ObservableObject {
     var codeText: String { code.count == 6 ? String(code.prefix(3)) + " " + String(code.suffix(3)) : code }
 
     private var ids: (mac: String, key: String) { DeviceIdentity.load() }
+    private var justRan = false
+    private var lastCmdAt = Date.distantPast
 
     private func json(_ d: Data?) -> [String: Any]? {
         guard let d = d else { return nil }
@@ -87,7 +89,10 @@ final class RemoteHelp: ObservableObject {
                 let ok = await self.tick()
                 fails = ok ? 0 : fails + 1
                 if fails > 150 { self.stop(tell: false); return }
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                // Schneller: Support schaut zu → alle 0,5 s; gerade Befehl ausgeführt → gleich das neue Bild schicken
+                let wait: UInt64 = self.justRan ? 300_000_000 : self.viewer ? 500_000_000 : 1_500_000_000
+                self.justRan = false
+                try? await Task.sleep(nanoseconds: wait)
             }
         }
     }
@@ -96,7 +101,8 @@ final class RemoteHelp: ObservableObject {
         // Bild nur oft schicken, wenn der Support gerade zusieht (spart Datenvolumen)
         var snap: String?
         // Gerade mit der echten Fernbedienung bedient? Dann kein Foto – das Foto bremst sonst die Bedienung
-        let busy = Date().timeIntervalSince(lastFocusMove) < 1.2
+        // (Bewegungen durch Befehle vom Support zählen nicht – sonst käme das neue Bild erst verspätet)
+        let busy = Date().timeIntervalSince(lastFocusMove) < 1.2 && Date().timeIntervalSince(lastCmdAt) > 2
         if !busy, viewer || Date().timeIntervalSince(lastSentAt) > 10, let s = await snapshot() { snap = s }
         var body: [String: Any] = ["p_mac": ids.mac, "p_key": ids.key, "p_ack": ack]
         body["p_snap"] = snap ?? NSNull()
@@ -108,10 +114,10 @@ final class RemoteHelp: ObservableObject {
         for c in (o["cmds"] as? [[String: Any]]) ?? [] {
             let n = (c["n"] as? NSNumber)?.intValue ?? 0
             guard n > ack else { continue }
-            ack = n; ran = true
+            ack = n; ran = true; lastCmdAt = Date()
             run(c["c"] as? String ?? "")
         }
-        if ran { lastSent = nil; lastSentAt = .distantPast }
+        if ran { lastSent = nil; lastSentAt = .distantPast; justRan = true }
         return true
     }
 
@@ -120,7 +126,7 @@ final class RemoteHelp: ObservableObject {
     /// damit die Siri Remote während der Fernhilfe flüssig reagiert.
     private func snapshot() async -> String? {
         guard let win = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
-        let size = CGSize(width: 960, height: 540)
+        let size = CGSize(width: 800, height: 450)          // etwas kleiner: geht schneller hoch
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = 1
         let img = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
@@ -129,7 +135,7 @@ final class RemoteHelp: ObservableObject {
         let isPlayer = nav?.top == .player
         let prev = lastSent
         let out: (Data, String)? = await Task.detached(priority: .utility) { () -> (Data, String)? in
-            guard let jpg = img.jpegData(compressionQuality: 0.5), jpg != prev else { return nil }
+            guard let jpg = img.jpegData(compressionQuality: 0.45), jpg != prev else { return nil }
             let obj: [String: Any] = ["tv": true, "img": "data:image/jpeg;base64," + jpg.base64EncodedString(), "p": isPlayer]
             guard let d = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: d, encoding: .utf8) else { return nil }
             return (jpg, s)
