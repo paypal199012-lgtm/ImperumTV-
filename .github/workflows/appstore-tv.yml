@@ -31,8 +31,11 @@ jobs:
     env:
       TV_VERSION: '1.8'
       WHATS_NEW: |
-        • Serien: Alle Serien öffnen wieder mit Staffeln und Folgen und starten zuverlässig.
-        • Startet ein Titel nicht, erscheint nach kurzer Zeit eine Meldung statt endlosem Laden.
+        • Sport: neben Fußball jetzt auch Eishockey, Basketball, Football, Formel 1, UFC, Tennis und Wrestling – mit Spielstand.
+        • „Verpasst?“: Sendungen der letzten Tage von Anfang an schauen (bei Sendern mit Aufzeichnung).
+        • Erinnerungen: im Programm eine spätere Sendung mit OK merken – ImperumTV fragt zum Start, ob umgeschaltet wird.
+        • Support-Chat direkt am Apple TV (Einstellungen → Konto).
+        • Fernbedienung: Wischen und leichtes Tippen lösen nichts mehr aus Versehen aus, Bildformat-Auswahl wirkt sofort.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:
