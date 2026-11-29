@@ -191,6 +191,8 @@ struct SettingsScreen: View {
 
             header.place(70, 110, 1780, 168)
 
+            // drei Spalten; ist eine zu lang, lässt sie sich mit der Fernbedienung scrollen (statt in die Knöpfe unten zu ragen)
+            ScrollView(.vertical, showsIndicators: false) {
             HStack(alignment: .top, spacing: 30) {
                 section("play", "Wiedergabe") {
                     row("tv", "Live-Format", store.liveExt.uppercased() == "TS" ? "TS" : "HLS") {
@@ -278,7 +280,9 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            .place(70, 298, 1780, 620)
+            .padding(.vertical, 6)
+            }
+            .place(70, 292, 1780, 634)
 
             HStack(spacing: 22) {
                 action("refresh", "Neu laden", "Sender, Filme, Serien") { Task { await store.reload(); show("Neu geladen") } }
