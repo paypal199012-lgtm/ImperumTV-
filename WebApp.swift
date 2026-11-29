@@ -402,6 +402,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             externalPlayers: function () { return S.ext || '[]'; },
             openExternal: P('openExternal'),
             mvAvailable: function () { return true; },
+            isMac: function () { return \(ProcessInfo.processInfo.isiOSAppOnMac ? "true" : "false"); },
             mvOpen: P('mvOpen'), mvRect: P('mvRect'), mvClose: P('mvClose'), mvAudio: P('mvAudio'), mvCloseAll: P('mvCloseAll')
           };
           // Anfragen an fremde Server (Anbieter, Fußball, Bilder-Listen) über die App: dort gibt es keine CORS-Sperre
