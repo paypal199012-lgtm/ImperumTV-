@@ -610,12 +610,8 @@ final class NativePlayer {
         // Für die Fernhilfe: Videobild abgreifen können (nur auf Anfrage, kostet sonst nichts)
         let out = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         item.add(out); videoOut = out
-        let wantBuf: TimeInterval = bufferMode == "small" ? 1 : bufferMode == "large" ? 8 : 3
-        // Live: sofort losspielen statt erst Vorrat zu sammeln (Sender startet spürbar schneller);
-        // sobald das Bild läuft, wieder der normale Vorrat gegen Ruckler
-        let fastStart = isLive
-        item.preferredForwardBufferDuration = fastStart ? 1 : wantBuf
-        av.automaticallyWaitsToMinimizeStalling = !fastStart
+        item.preferredForwardBufferDuration = bufferMode == "small" ? 1 : bufferMode == "large" ? 8 : 3
+        av.automaticallyWaitsToMinimizeStalling = true
         statusObs = item.observe(\.status, options: [.new]) { [weak self] it, _ in
             DispatchQueue.main.async {
                 guard let self = self, self.active, !self.useVLC else { return }
@@ -627,13 +623,7 @@ final class NativePlayer {
             DispatchQueue.main.async {
                 guard let self = self, self.active, !self.useVLC else { return }
                 if p.timeControlStatus == .waitingToPlayAtSpecifiedRate { self.setBuffering(true) }
-                else if p.timeControlStatus == .playing {
-                    self.sendReady()
-                    if fastStart && !p.automaticallyWaitsToMinimizeStalling {
-                        p.automaticallyWaitsToMinimizeStalling = true
-                        p.currentItem?.preferredForwardBufferDuration = wantBuf
-                    }
-                }
+                else if p.timeControlStatus == .playing { self.sendReady() }
             }
         }
         if timeObs == nil {
@@ -643,7 +633,7 @@ final class NativePlayer {
             }
         }
         av.replaceCurrentItem(with: item)
-        if fastStart { av.playImmediately(atRate: 1) } else { av.play() }
+        av.play()
         setBuffering(true)
     }
 
