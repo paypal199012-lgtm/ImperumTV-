@@ -25,18 +25,23 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
     private var gen = 0
     private var carry = Data()
     private var pcrPid = -1
+    private var localURL: URL?
+
+    /// Zuletzt empfangene Daten (für „Springen“: VLC neu öffnen und ab einer bestimmten Zeitmarke beliefern)
+    private struct Chunk { let data: Data; let pcr: Double; let pts: Double }
+    private var ring: [Chunk] = []
+    private var ringBytes = 0
+    private let ringMax = 64 * 1024 * 1024
+    private var startAtPts: Double = -1
 
     // Messwerte in ms (90-kHz-Takte / 90); -1 = noch unbekannt
-    private(set) var firstPcrMs: Double = -1
+    private(set) var firstPcrMs: Double = -1      // erste PCR, die VLC bekommen hat (VLC-Zeit zählt ab hier)
     private(set) var firstPtsMs: Double = -1
     private(set) var lastPcrMs: Double = -1
     private(set) var lastPtsMs: Double = -1
     private(set) var bytes = 0
 
     /// Lokale Adresse, über die VLC den Sender lesen soll (nil = Durchreicher nicht bereit → direkt abspielen)
-    /// Durchreicher schon vorab starten (sonst wartet das erste Öffnen kurz darauf)
-    func prewarm() { DispatchQueue.global(qos: .userInitiated).async { self.startListener() } }
-
     func localURL(for url: URL, userAgent: String) -> URL? {
         startListener()
         guard port != 0 else { return nil }
@@ -44,25 +49,47 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
             gen += 1
             upstream = url; ua = userAgent
             firstPcrMs = -1; firstPtsMs = -1; lastPcrMs = -1; lastPtsMs = -1; bytes = 0
-            carry = Data(); pcrPid = -1
+            carry = Data(); pcrPid = -1; ring = []; ringBytes = 0; startAtPts = -1
             task?.cancel(); task = nil
+            session?.invalidateAndCancel(); session = nil
             conn?.cancel(); conn = nil
+            localURL = URL(string: "http://127.0.0.1:\(port)/s\(gen).ts")
         }
-        return URL(string: "http://127.0.0.1:\(port)/s\(gen).ts")
+        return localURL
+    }
+
+    /// Nächstes Öffnen durch VLC ab dieser Zeitmarke beliefern (aus den schon empfangenen Daten). Rückgabe: Adresse zum Neu-Öffnen.
+    func prepareJump(toPts: Double) -> URL? {
+        q.sync {
+            guard task != nil, !ring.isEmpty else { return nil }
+            startAtPts = toPts
+            // alte VLC-Verbindung abhängen: bis VLC neu verbunden ist, gilt keine Zeitmarke
+            conn?.cancel(); conn = nil
+            firstPcrMs = -1
+            return localURL
+        }
+    }
+
+    /// Welche Zeitmarken liegen gerade vor (älteste … neueste)
+    func range() -> (from: Double, to: Double) {
+        q.sync { (ring.first(where: { $0.pts >= 0 })?.pts ?? -1, lastPtsMs) }
     }
 
     func stop() {
         q.sync {
             gen += 1
             task?.cancel(); task = nil
+            session?.invalidateAndCancel(); session = nil
             conn?.cancel(); conn = nil
-            upstream = nil
+            upstream = nil; ring = []; ringBytes = 0
         }
     }
 
+    /// Durchreicher schon vorab starten (sonst wartet das erste Öffnen kurz darauf)
+    func prewarm() { DispatchQueue.global(qos: .userInitiated).async { self.startListener() } }
+
     private func startListener() {
         if listener != nil {
-            // Kurz warten, falls der Port noch vergeben wird
             for _ in 0..<20 where port == 0 { Thread.sleep(forTimeInterval: 0.02) }
             return
         }
@@ -82,55 +109,79 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
     }
 
     private func accept(_ c: NWConnection) {
-        // Nur eine Verbindung gleichzeitig: VLC öffnet beim Senderwechsel neu
-        conn?.cancel(); task?.cancel()
-        conn = c
+        // Nur eine Verbindung gleichzeitig: VLC öffnet beim Senderwechsel / Springen neu
+        conn?.cancel(); conn = nil
         let myGen = gen
         c.start(queue: q)
-        // Anfrage von VLC lesen (Inhalt egal), dann den Sender holen und durchreichen
         c.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] _, _, _, _ in
             guard let self = self, myGen == self.gen, let up = self.upstream else { c.cancel(); return }
+            self.conn?.cancel()
+            self.conn = c
             let head = "HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
             c.send(content: head.data(using: .utf8), completion: .contentProcessed { _ in })
-            var req = URLRequest(url: up)
-            req.setValue(self.ua, forHTTPHeaderField: "User-Agent")
-            req.timeoutInterval = 30
-            let cfg = URLSessionConfiguration.ephemeral
-            cfg.timeoutIntervalForRequest = 30
-            cfg.timeoutIntervalForResource = 24 * 3600
-            let oq = OperationQueue(); oq.maxConcurrentOperationCount = 1; oq.underlyingQueue = self.q
-            let s = URLSession(configuration: cfg, delegate: self, delegateQueue: oq)
-            self.session?.invalidateAndCancel()
-            self.session = s
-            let t = s.dataTask(with: req)
-            self.task = t
-            t.resume()
+            if self.task == nil {
+                // Erstes Öffnen: Sender beim Anbieter holen (die Verbindung bleibt auch beim Springen bestehen)
+                var req = URLRequest(url: up)
+                req.setValue(self.ua, forHTTPHeaderField: "User-Agent")
+                req.timeoutInterval = 30
+                let cfg = URLSessionConfiguration.ephemeral
+                cfg.timeoutIntervalForRequest = 30
+                cfg.timeoutIntervalForResource = 24 * 3600
+                let oq = OperationQueue(); oq.maxConcurrentOperationCount = 1; oq.underlyingQueue = self.q
+                let s = URLSession(configuration: cfg, delegate: self, delegateQueue: oq)
+                self.session = s
+                let t = s.dataTask(with: req)
+                self.task = t
+                self.firstPcrMs = -1
+                t.resume()
+                return
+            }
+            // Neu geöffnet (Springen): ab der gewünschten Zeitmarke aus dem Vorrat beliefern, sonst ab jetzt (live)
+            self.firstPcrMs = -1
+            if self.startAtPts >= 0, let i = self.ring.firstIndex(where: { $0.pts >= self.startAtPts }) ?? (self.ring.isEmpty ? nil : self.ring.count - 1) {
+                // eine Stelle davor beginnen, damit VLC rechtzeitig Takt (PCR) und Senderinfo bekommt
+                let from = max(0, i - 1)
+                for k in from..<self.ring.count {
+                    let ch = self.ring[k]
+                    if self.firstPcrMs < 0 && ch.pcr >= 0 { self.firstPcrMs = ch.pcr }
+                    c.send(content: ch.data, completion: .contentProcessed { _ in })
+                }
+            }
+            self.startAtPts = -1
         }
     }
 
     // MARK: Durchreichen + Zeitmarken lesen
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard dataTask === task, let c = conn else { return }
+        guard dataTask === task else { return }
         bytes += data.count
-        parse(data)
-        c.send(content: data, completion: .contentProcessed { [weak self] err in
-            if err != nil { self?.q.async { if self?.task === dataTask { dataTask.cancel() } } }
-        })
+        let (pcr, pts) = parse(data)
+        ring.append(Chunk(data: data, pcr: pcr, pts: pts)); ringBytes += data.count
+        while ringBytes > ringMax, let f = ring.first { ringBytes -= f.data.count; ring.removeFirst() }
+        if let c = conn {
+            if firstPcrMs < 0 && pcr >= 0 { firstPcrMs = pcr }
+            c.send(content: data, completion: .contentProcessed { [weak self] err in
+                // VLC hat die Verbindung geschlossen (Springen / Stopp): nur die Ausgabe vergessen, den Sender weiter empfangen
+                if err != nil { self?.q.async { if self?.conn === c { self?.conn = nil } } }
+            })
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard task === self.task else { return }
-        conn?.cancel()
+        self.task = nil
+        conn?.cancel(); conn = nil
     }
 
-    private func parse(_ data: Data) {
+    /// Liest PCR/PTS mit; gibt die erste PCR und die erste Video-PTS in diesem Stück zurück (-1 = keine)
+    private func parse(_ data: Data) -> (Double, Double) {
         var buf = carry; buf.append(data)
         let n = buf.count
         var i = 0
+        var cPcr = -1.0, cPts = -1.0
         buf.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             let b = raw.bindMemory(to: UInt8.self)
-            // auf das Sync-Byte 0x47 ausrichten
             while i + 188 <= n {
                 if b[i] != 0x47 { i += 1; continue }
                 let pusi = (b[i + 1] & 0x40) != 0
@@ -143,7 +194,7 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
                         let base = (UInt64(b[i + 6]) << 25) | (UInt64(b[i + 7]) << 17) | (UInt64(b[i + 8]) << 9) | (UInt64(b[i + 9]) << 1) | (UInt64(b[i + 10]) >> 7)
                         let ms = Double(base) / 90.0
                         if pcrPid < 0 { pcrPid = pid }
-                        if firstPcrMs < 0 { firstPcrMs = ms }
+                        if cPcr < 0 { cPcr = ms }
                         lastPcrMs = ms
                     }
                     off = 5 + alen
@@ -155,6 +206,7 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
                             | (UInt64(b[p + 12]) << 7) | (UInt64(b[p + 13]) >> 1)
                         let ms = Double(pts) / 90.0
                         if firstPtsMs < 0 { firstPtsMs = ms }
+                        if cPts < 0 { cPts = ms }
                         lastPtsMs = ms
                     }
                 }
@@ -163,6 +215,7 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
         }
         carry = i < n ? buf.subdata(in: i..<n) : Data()
         if carry.count > 188 * 4 { carry = Data() }
+        return (cPcr, cPts)
     }
 
     /// Momentaufnahme für die Messung (thread-sicher)
