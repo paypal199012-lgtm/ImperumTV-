@@ -261,6 +261,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "openUrl": if let u = URL(string: s(0)) { UIApplication.shared.open(u) }
         case "liveCatchUp": player.catchUpLive()
         case "setVolume": player.setVolume(Float(max(0, min(1, d(0)))))
+        case "setSpeed": player.setSpeed(Float(max(0.5, min(1.5, d(0)))))
         case "mvOpen":
             player.stop()                       // normaler Player aus: Multi-View braucht die Leitung
             if multi == nil {
@@ -400,6 +401,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             setVodEngine: function (m) { S.vodEngine = m === 'vlc' || m === 'apple' ? m : 'exo'; post('setVodEngine', [S.vodEngine]); },
             setNextEngine: P('setNextEngine'),
             // TEST „Gemeinsam schauen“: Sync-Messung
+            setSpeed: function (v) { post('setSpeed', [+v || 1]); return true; },
             setPtsProbe: function (on) { S.probe = !!on; post('setPtsProbe', [!!on]); },
             streamPtsMs: function () { if (!S.probe || !(S.pts >= 0)) return -1; return S.pts + (S.ptsRun ? Math.max(0, Date.now() - (S.ptsAt || Date.now())) : 0); },
             bufferedMs: function () { return S.buf >= 0 ? S.buf : -1; },
@@ -670,6 +672,7 @@ final class NativePlayer {
         vlc.drawable = vlcView
         vlc.media = media
         applyGravity()
+        vlc.rate = 1
         vlc.play()
         // Lautstärke: VLC übernimmt sie erst, wenn der Ton läuft
         for t in [0.8, 2.5] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.applyVolume() } }
@@ -774,6 +777,12 @@ final class NativePlayer {
 
     // ---------- Lautstärke (Mac: Regler in der Leiste) ----------
     private var volume: Float = (UserDefaults.standard.object(forKey: "web.volume") as? Float) ?? 1
+
+    /// Gemeinsam schauen: minimal schneller/langsamer abspielen, um sich anzugleichen
+    func setSpeed(_ v: Float) {
+        guard active else { return }
+        if useVLC { vlc.rate = v } else if av.timeControlStatus != .paused { av.rate = v }
+    }
 
     func setVolume(_ v: Float) {
         volume = v
