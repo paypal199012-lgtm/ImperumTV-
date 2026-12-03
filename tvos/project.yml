@@ -22,6 +22,7 @@ targets:
       - path: ../XtreamAPI.swift
       - path: ../Remote.swift
       - path: ../Keychain.swift
+      - path: ../SyncTap.swift
       - path: Assets.xcassets
       - path: ../PrivacyInfo.xcprivacy
         buildPhase: resources

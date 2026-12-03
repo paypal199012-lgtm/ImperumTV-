@@ -133,6 +133,47 @@ final class PlayerEngine: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "tv.buffer"); objectWillChange.send() }
     }
 
+    // ---------- TEST „Gemeinsam schauen“: Sync-Messung ----------
+    @Published var probeOn: Bool = SyncTap.enabled
+    @Published var probeText: String?
+    private var probeTimer: Timer?
+    private var probeTick = 0
+
+    func setProbe(_ on: Bool) {
+        SyncTap.enabled = on; probeOn = on
+        if on { startProbe() } else { probeTimer?.invalidate(); probeTimer = nil; probeText = nil; SyncTap.shared.stop() }
+    }
+
+    private func startProbe() {
+        probeTimer?.invalidate()
+        Task { await SyncProbeUploader.shared.syncClock() }
+        probeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.probeStep() }
+    }
+
+    private func probeStep() {
+        #if canImport(TVVLCKit)
+        guard kind == .live, usingVLC, let it = item else { if probeText != nil { probeText = nil }; return }
+        let sn = SyncTap.shared.snapshot(), vt = Double(vlc.time.intValue)
+        let pts = sn.fpcr >= 0 && vt > 0 ? sn.fpcr + vt : -1
+        let up = SyncProbeUploader.shared
+        let srv = up.serverNowMs
+        probeTick += 1
+        let ver = "tv" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
+        if probeTick % 8 == 0 && pts >= 0 {
+            let meta = "fpcr=\(Int(sn.fpcr)) fpts=\(Int(sn.fpts)) vt=\(Int(vt)) lpcr=\(Int(sn.lpcr)) lpts=\(Int(sn.lpts)) kb=\(sn.bytes / 1024)"
+            up.add(["s": "\(it.id)", "c": String(it.name.prefix(100)), "t": Int(srv), "p": (pts * 10).rounded() / 10,
+                    "b": sn.lpcr >= 0 ? Int(sn.lpcr - pts) : -1, "r": Int(up.rttMs), "v": ver, "m": meta, "d": "tvos"])
+        }
+        if probeTick % 40 == 0 { Task { await up.upload(); if up.needsSync { await up.syncClock() } } }
+        let d = Date(timeIntervalSince1970: srv / 1000)
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"
+        probeText = "SYNC-TEST  " + String(it.name.prefix(30))
+            + "\nPTS     " + (pts >= 0 ? String(format: "%.3f s", pts / 1000) : "– (wartet auf Zeitmarke)")
+            + "\nServer  " + f.string(from: d) + "   Uhr ±" + (up.rttMs >= 0 ? "\(Int(up.rttMs / 2))" : "?") + " ms"
+            + "\nVorrat  " + (sn.lpcr >= 0 && pts >= 0 ? String(format: "%.1f s", (sn.lpcr - pts) / 1000) : "–")
+        #endif
+    }
+
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -183,7 +224,10 @@ final class PlayerEngine: ObservableObject {
         // „auto“ = Apple-Player, bei Problemen VLC · „apple“ = nur Apple-Player · „vlc“ = immer VLC
         let eng = kind == .live ? liveEngine : vodEngine
         if (eng == "apple" || forceApple) && !forceVLC { triedVLC = true }
-        let wantVLC = Self.hasVLC && !forceApple && (forceVLC || eng == "vlc" || (eng != "apple" && Self.vlcExt.contains(ext)))
+        // TEST Sync-Messung: Live immer mit VLC über den Durchreicher (liest die Zeitmarken mit)
+        let probe = Self.hasVLC && kind == .live && SyncTap.enabled
+        if probe && probeTimer == nil { startProbe() }
+        let wantVLC = probe || (Self.hasVLC && !forceApple && (forceVLC || eng == "vlc" || (eng != "apple" && Self.vlcExt.contains(ext))))
         if wantVLC { playVLC(url, startAt: startAt) } else { playAV(url, startAt: startAt) }
         UIApplication.shared.isIdleTimerDisabled = true
     }
@@ -220,7 +264,7 @@ final class PlayerEngine: ObservableObject {
         usingVLC = true
         vlcReady = false
         vlcGravityApplied = nil
-        let m = VLCMedia(url: url)
+        let m = VLCMedia(url: (kind == .live && SyncTap.enabled ? SyncTap.shared.localURL(for: url, userAgent: TVStore.userAgent) : nil) ?? url)
         let cache = kind == .live ? (bufferMode == "small" ? 1000 : bufferMode == "large" ? 5000 : 2500) : 1500
         m.addOptions(["network-caching": cache, "http-user-agent": TVStore.userAgent, "http-reconnect": true])
         vlc.media = m
@@ -449,6 +493,7 @@ final class PlayerEngine: ObservableObject {
         player.pause()
         player.replaceCurrentItem(with: nil)
         stopVLC()
+        if SyncTap.enabled { SyncTap.shared.stop() }
         usingVLC = false
         item = nil
         playing = false
@@ -652,6 +697,11 @@ struct PlayerScreen: View {
                 ZStack {
                     Color.black
                     VideoView(engine: engine)
+                    if let t = engine.probeText {
+                        Text(t).font(.system(size: 26, weight: .bold, design: .monospaced)).foregroundColor(UI.gold)
+                            .padding(16).background(RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.78)))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(30)
+                    }
                     if engine.buffering {
                         ProgressView().scaleEffect(2).tint(UI.gold)
                     }

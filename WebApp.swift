@@ -252,6 +252,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "setLiveEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.liveEngine")
         case "setVodEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.vodEngine")
         case "setNextEngine": player.forceVLCNext = s(0) == "vlc"; player.forceAVNext = s(0) == "apple"
+        case "setPtsProbe": SyncTap.enabled = (a.first as? Bool) ?? false; if !SyncTap.enabled { SyncTap.shared.stop() }
         case "videoFrame":
             player.grabFrame(width: Int(d(0)), quality: Int(d(1))) { [weak self] b64 in
                 self?.js("window.__helpFrame && window.__helpFrame(" + Self.jsString(b64 ?? "") + ")")
@@ -398,6 +399,11 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             getVodEngine: function () { return S.vodEngine; },
             setVodEngine: function (m) { S.vodEngine = m === 'vlc' || m === 'apple' ? m : 'exo'; post('setVodEngine', [S.vodEngine]); },
             setNextEngine: P('setNextEngine'),
+            // TEST „Gemeinsam schauen“: Sync-Messung
+            setPtsProbe: function (on) { S.probe = !!on; post('setPtsProbe', [!!on]); },
+            streamPtsMs: function () { if (!S.probe || !(S.pts >= 0)) return -1; return S.pts + (S.ptsRun ? Math.max(0, Date.now() - (S.ptsAt || Date.now())) : 0); },
+            bufferedMs: function () { return S.buf >= 0 ? S.buf : -1; },
+            syncMeta: function () { return S.syncMeta || ''; },
             videoFrame: function (w, q) { post('videoFrame', [w, q]); },
             keepAwake: P('keepAwake'),
             openUrl: P('openUrl'),
@@ -579,7 +585,9 @@ final class NativePlayer {
         let eng = isLive ? liveEngine : vodEngine
         // MKV, AVI usw. kann der Apple-Player gar nicht öffnen („Cannot Open“): Filme und Serien in diesen Formaten immer mit VLC
         let vlcOnly = !isLive && ["mkv", "avi", "wmv", "flv", "divx", "webm"].contains(ext)
-        let wantVLC = vlcOnly || (!forceAVNext && (forceVLCNext || eng == "vlc" || (!isLive && eng != "apple" && ext == "ts")))
+        // TEST Sync-Messung: Live immer mit VLC über den Durchreicher (liest die Zeitmarken mit)
+        let probe = isLive && SyncTap.enabled
+        let wantVLC = probe || vlcOnly || (!forceAVNext && (forceVLCNext || eng == "vlc" || (!isLive && eng != "apple" && ext == "ts")))
         if !vlcOnly && (forceAVNext || (eng == "apple" && !forceVLCNext)) { triedVLC = true }   // ausdrücklich Apple-Player: nicht still auf VLC wechseln
         forceVLCNext = false; forceAVNext = false
         if wantVLC { playVLC(url) } else { playAV(isLive && ext == "ts" ? Self.asHLS(url) : url) }
@@ -653,7 +661,7 @@ final class NativePlayer {
         triedVLC = true
         av.pause(); av.replaceCurrentItem(with: nil)
         avView.isHidden = true; vlcView.isHidden = false
-        let media = VLCMedia(url: url)
+        let media = VLCMedia(url: (isLive && SyncTap.enabled ? SyncTap.shared.localURL(for: url, userAgent: ua) : nil) ?? url)
         media.addOption(":http-user-agent=\(ua)")
         // Filme und Serien: viel größerer Vorrat als bei Live TV – bei langsamem Internet läuft der Film so länger durch, statt alle paar Sekunden zu stocken
         let cache = isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
@@ -728,6 +736,7 @@ final class NativePlayer {
         statusObs = nil; tcsObs = nil
         av.pause(); av.replaceCurrentItem(with: nil)
         if useVLC { vlc.stop() }
+        if SyncTap.enabled { SyncTap.shared.stop() }
         host.isHidden = true
     }
 
@@ -863,8 +872,19 @@ final class NativePlayer {
                 if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = Int(e.observedBitrate / 1000) }
             }
         }
-        return ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
+        var out: [String: Any] = ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
+        // TEST Sync-Messung: Zeitmarke des gezeigten Bildes ≈ erste PCR + VLC-Zeit
+        if SyncTap.enabled {
+            var pts = -1.0, buf = -1.0, meta = ""
+            if active && useVLC && isLive {
+                let sn = SyncTap.shared.snapshot(), vt = Double(vlc.time.intValue)
+                if sn.fpcr >= 0 && vt > 0 { pts = sn.fpcr + vt; buf = sn.lpcr >= 0 ? sn.lpcr - pts : -1 }
+                meta = "fpcr=\(Int(sn.fpcr)) fpts=\(Int(sn.fpts)) vt=\(Int(vt)) lpcr=\(Int(sn.lpcr)) lpts=\(Int(sn.lpts)) kb=\(sn.bytes / 1024)"
+            }
+            out["pts"] = pts; out["ptsAt"] = (Date().timeIntervalSince1970 * 1000).rounded(); out["ptsRun"] = vlc.isPlaying; out["buf"] = buf; out["syncMeta"] = meta
+        }
+        return out
     }
 }
 
