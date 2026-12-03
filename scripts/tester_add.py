@@ -21,10 +21,11 @@ if "@" not in EMAIL and os.environ.get("SB_URL"):
     # sonst einmalig aus der Datenbank abholen (wird dabei gelöscht) – so steht die Adresse nie im öffentlichen Protokoll
     import json, urllib.request
     r = urllib.request.Request(os.environ["SB_URL"] + "/rest/v1/rpc/take_tester_email", data=b"{}", method="POST",
-                               headers={"apikey": os.environ["SB_KEY"], "Content-Type": "application/json"})
+                               headers={"apikey": os.environ["SB_KEY"], "Content-Type": "application/json", "User-Agent": "ImperumTV-Workflow/1.0"})
     try:
         EMAIL = (json.loads(urllib.request.urlopen(r, timeout=30).read() or b"null") or "").strip()
-    except Exception:
+    except Exception as ex:
+        print("::warning::Abholen fehlgeschlagen: " + type(ex).__name__ + " " + str(getattr(ex, "code", "")), flush=True)
         EMAIL = ""
 _fail = ns["fail"]
 ns["fail"] = lambda m: _fail(m.replace(EMAIL, "***") if EMAIL else m)   # E-Mail nie ins Protokoll
