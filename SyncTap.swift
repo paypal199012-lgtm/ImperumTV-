@@ -34,6 +34,9 @@ final class SyncTap: NSObject, URLSessionDataDelegate {
     private(set) var bytes = 0
 
     /// Lokale Adresse, über die VLC den Sender lesen soll (nil = Durchreicher nicht bereit → direkt abspielen)
+    /// Durchreicher schon vorab starten (sonst wartet das erste Öffnen kurz darauf)
+    func prewarm() { DispatchQueue.global(qos: .userInitiated).async { self.startListener() } }
+
     func localURL(for url: URL, userAgent: String) -> URL? {
         startListener()
         guard port != 0 else { return nil }

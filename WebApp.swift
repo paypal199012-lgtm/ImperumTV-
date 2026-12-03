@@ -252,7 +252,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "setLiveEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.liveEngine")
         case "setVodEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.vodEngine")
         case "setNextEngine": player.forceVLCNext = s(0) == "vlc"; player.forceAVNext = s(0) == "apple"
-        case "setPtsProbe": SyncTap.enabled = (a.first as? Bool) ?? false; if !SyncTap.enabled { SyncTap.shared.stop() }
+        case "setPtsProbe": SyncTap.enabled = (a.first as? Bool) ?? false; if SyncTap.enabled { SyncTap.shared.prewarm() } else { SyncTap.shared.stop() }
         case "videoFrame":
             player.grabFrame(width: Int(d(0)), quality: Int(d(1))) { [weak self] b64 in
                 self?.js("window.__helpFrame && window.__helpFrame(" + Self.jsString(b64 ?? "") + ")")
@@ -533,6 +533,9 @@ final class NativePlayer {
     private var tcsObs: NSKeyValueObservation?
     private var vlcTimer: Timer?
     private var vlcLastT: Int32 = -1
+    // Sync: VLC meldet seine Zeit nur stufenweise – merken, wann sie sich zuletzt geändert hat, und bis jetzt weiterrechnen
+    private var vtLast: Double = -1
+    private var vtAt: Double = 0
     private var langPicked = false
     private var videoOut: AVPlayerItemVideoOutput?
     private let ua = "ImperumTV/1.0 (iPhone)"
@@ -666,7 +669,8 @@ final class NativePlayer {
         let media = VLCMedia(url: (isLive && SyncTap.enabled ? SyncTap.shared.localURL(for: url, userAgent: ua) : nil) ?? url)
         media.addOption(":http-user-agent=\(ua)")
         // Filme und Serien: viel größerer Vorrat als bei Live TV – bei langsamem Internet läuft der Film so länger durch, statt alle paar Sekunden zu stocken
-        let cache = isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
+        // Gemeinsam schauen / Sync-Messung: kleiner Vorrat → startet schneller (der Abgleich wartet ohnehin aufeinander)
+        let cache = isLive && SyncTap.enabled ? "1200" : isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
                            : (bufferMode == "small" ? "3000" : bufferMode == "large" ? "20000" : "10000")
         media.addOption(":network-caching=" + cache)
         vlc.drawable = vlcView
@@ -887,8 +891,10 @@ final class NativePlayer {
         if SyncTap.enabled {
             var pts = -1.0, buf = -1.0, meta = ""
             if active && useVLC && isLive {
-                let sn = SyncTap.shared.snapshot(), vt = Double(vlc.time.intValue)
-                if sn.fpcr >= 0 && vt > 0 { pts = sn.fpcr + vt; buf = sn.lpcr >= 0 ? sn.lpcr - pts : -1 }
+                let sn = SyncTap.shared.snapshot(), vt = Double(vlc.time.intValue), nowMs = Date().timeIntervalSince1970 * 1000
+                if vt != vtLast { vtLast = vt; vtAt = nowMs }
+                let ext = vlc.isPlaying ? min(1000, max(0, nowMs - vtAt)) : 0
+                if sn.fpcr >= 0 && vt > 0 { pts = sn.fpcr + vt + ext; buf = sn.lpcr >= 0 ? sn.lpcr - pts : -1 }
                 meta = "fpcr=\(Int(sn.fpcr)) fpts=\(Int(sn.fpts)) vt=\(Int(vt)) lpcr=\(Int(sn.lpcr)) lpts=\(Int(sn.lpts)) kb=\(sn.bytes / 1024)"
             }
             out["pts"] = pts; out["ptsAt"] = (Date().timeIntervalSince1970 * 1000).rounded(); out["ptsRun"] = vlc.isPlaying; out["buf"] = buf; out["syncMeta"] = meta
