@@ -1,0 +1,21 @@
+# Internen TestFlight-Tester hinzufügen. Die E-Mail kommt aus dem Secret TESTER_EMAIL oder wird einmalig aus der Datenbank abgeholt (nie im Protokoll).
+# 1. Start: Einladung ins Team · 2. Start (nach dem Annehmen): in die interne TestFlight-Gruppe
+name: TestFlight-Tester hinzufügen
+on:
+  workflow_dispatch:
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet "pyjwt[crypto]"
+      - name: Tester hinzufügen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TESTER_EMAIL: ${{ secrets.TESTER_EMAIL }}
+          BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
+          SB_URL: https://dprwastkfqhisvsjrvrv.supabase.co
+          SB_KEY: sb_publishable_LZau0nT_CfDUYqrzlQfM2Q_61r7g-K3
+        run: python3 scripts/tester_add.py
