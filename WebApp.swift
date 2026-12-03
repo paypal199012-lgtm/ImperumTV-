@@ -668,6 +668,7 @@ final class NativePlayer {
         avView.isHidden = true; vlcView.isHidden = false
         let media = VLCMedia(url: (isLive && SyncTap.enabled ? SyncTap.shared.localURL(for: url, userAgent: ua) : nil) ?? url)
         media.addOption(":http-user-agent=\(ua)")
+        if isLive && SyncTap.enabled { media.addOption(":audio-time-stretch") }   // Ton bleibt beim schneller Abspielen
         // Filme und Serien: viel größerer Vorrat als bei Live TV – bei langsamem Internet läuft der Film so länger durch, statt alle paar Sekunden zu stocken
         // Gemeinsam schauen / Sync-Messung: kleiner Vorrat → startet schneller (der Abgleich wartet ohnehin aufeinander)
         let cache = isLive && SyncTap.enabled ? "3000" : isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
@@ -785,7 +786,11 @@ final class NativePlayer {
     /// Gemeinsam schauen: minimal schneller/langsamer abspielen, um sich anzugleichen
     func setSpeed(_ v: Float) {
         guard active else { return }
-        if useVLC { vlc.rate = v } else if av.timeControlStatus != .paused { av.rate = v }
+        if useVLC {
+            vlc.rate = v
+            // VLC setzt beim Umschalten der Geschwindigkeit den Ton manchmal zurück – Lautstärke neu setzen
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.applyVolume() }
+        } else if av.timeControlStatus != .paused { av.rate = v }
     }
 
     func setVolume(_ v: Float) {
