@@ -670,7 +670,7 @@ final class NativePlayer {
         media.addOption(":http-user-agent=\(ua)")
         // Filme und Serien: viel größerer Vorrat als bei Live TV – bei langsamem Internet läuft der Film so länger durch, statt alle paar Sekunden zu stocken
         // Gemeinsam schauen / Sync-Messung: kleiner Vorrat → startet schneller (der Abgleich wartet ohnehin aufeinander)
-        let cache = isLive && SyncTap.enabled ? "1200" : isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
+        let cache = isLive && SyncTap.enabled ? "3000" : isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
                            : (bufferMode == "small" ? "3000" : bufferMode == "large" ? "20000" : "10000")
         media.addOption(":network-caching=" + cache)
         vlc.drawable = vlcView
