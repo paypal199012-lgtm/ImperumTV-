@@ -671,7 +671,6 @@ final class NativePlayer {
         avView.isHidden = true; vlcView.isHidden = false
         let media = VLCMedia(url: (isLive && SyncTap.enabled ? SyncTap.shared.localURL(for: url, userAgent: ua) : nil) ?? url)
         media.addOption(":http-user-agent=\(ua)")
-        if isLive && SyncTap.enabled { media.addOption(":audio-time-stretch") }   // Ton bleibt beim schneller Abspielen
         // Filme und Serien: viel größerer Vorrat als bei Live TV – bei langsamem Internet läuft der Film so länger durch, statt alle paar Sekunden zu stocken
         // Gemeinsam schauen / Sync-Messung: kleiner Vorrat → startet schneller (der Abgleich wartet ohnehin aufeinander)
         let cache = isLive && SyncTap.enabled ? "2000" : isLive ? (bufferMode == "small" ? "1000" : bufferMode == "large" ? "5000" : "2500")
