@@ -29,7 +29,7 @@ jobs:
   upload:
     runs-on: macos-15-intel
     env:
-      TV_VERSION: '1.8'
+      TV_VERSION: '1.9'
       WHATS_NEW: |
         • Sport: neben Fußball jetzt auch Eishockey, Basketball, Football, Formel 1, UFC, Tennis und Wrestling – mit Spielstand.
         • „Verpasst?“: Sendungen der letzten Tage von Anfang an schauen (bei Sendern mit Aufzeichnung).
