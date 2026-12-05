@@ -263,6 +263,19 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "setVolume": player.setVolume(Float(max(0, min(1, d(0)))))
         case "setSpeed": player.setSpeed(Float(max(0.5, min(1.5, d(0)))))
         case "syncJump": player.syncJump(d(0))
+        // TEST „Auf Fernseher“ (DLNA)
+        case "castScan":
+            TvCast.shared.scan(ip: s(0)) { [weak self] list in
+                let arr = list.map { ["id": $0.id, "name": $0.name] }
+                let t = (try? JSONSerialization.data(withJSONObject: arr)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+                self?.emit("castDevices", t)
+            }
+        case "castPlay":
+            TvCast.shared.play(id: s(0), url: s(1), title: s(2)) { [weak self] ok, msg in
+                let t = (try? JSONSerialization.data(withJSONObject: ["ok": ok, "msg": msg])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+                self?.emit("castResult", t)
+            }
+        case "castStop": TvCast.shared.stop(id: s(0))
         case "mvOpen":
             player.stop()                       // normaler Player aus: Multi-View braucht die Leitung
             if multi == nil {
@@ -403,6 +416,9 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             setNextEngine: P('setNextEngine'),
             // TEST „Gemeinsam schauen“: Sync-Messung
             setSpeed: function (v) { post('setSpeed', [+v || 1]); return true; },
+            castScan: function (ip) { post('castScan', [ip || '']); return true; },
+            castPlay: function (id, url, title) { post('castPlay', [id, url, title || '']); return true; },
+            castStop: function (id) { post('castStop', [id]); return true; },
             syncJump: function (p) { post('syncJump', [+p || 0]); S.pts = -1; return true; },
             syncRange1: function () { return S.rng1 >= 0 ? S.rng1 : -1; },
             setPtsProbe: function (on) { S.probe = !!on; post('setPtsProbe', [!!on]); },
