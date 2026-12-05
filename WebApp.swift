@@ -416,7 +416,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             setNextEngine: P('setNextEngine'),
             // TEST „Gemeinsam schauen“: Sync-Messung
             setSpeed: function (v) { post('setSpeed', [+v || 1]); return true; },
-            isMacApp: function () { return \(ProcessInfo.processInfo.isiOSAppOnMac ? "true" : "false"); },
+            castAvailable: function () { return \(ProcessInfo.processInfo.isiOSAppOnMac ? "false" : "true"); },   // nicht auf dem Mac
             castScan: function (ip) { post('castScan', [ip || '']); return true; },
             castPlay: function (id, url, title) { post('castPlay', [id, url, title || '']); return true; },
             castStop: function (id) { post('castStop', [id]); return true; },
