@@ -1,0 +1,36 @@
+{
+  "id": "intro-lernen",
+  "title": "Intro überspringen – lernt jede Serie",
+  "version": "1.0.429",
+  "hook": {
+    "h": "Jede Folge wieder<br>dasselbe Intro?",
+    "s": "ImperumTV merkt sich, wann es kommt.",
+    "art": { "type": "big", "text": "2:31", "small": "hier beginnt das Intro von „Hafenlichter“" }
+  },
+  "scenes": [
+    {
+      "n": "FOLGE 1",
+      "h": "Einmal selbst<br>vorspulen.",
+      "s": "Die App merkt sich Anfang und Ende des Intros.",
+      "art": { "type": "cards", "items": [
+        { "t": "Intro beginnt", "v": "2:31", "ok": true, "icon": "▶" },
+        { "t": "Intro endet", "v": "3:05", "ok": true, "icon": "⏹" }
+      ] }
+    },
+    {
+      "n": "AB FOLGE 2",
+      "h": "„Intro überspringen“<br>genau im richtigen Moment.",
+      "s": "Ein Druck – und du bist exakt beim Anfang der Folge.",
+      "art": { "type": "tv", "screen": "movie", "toast": "⏭  Intro übersprungen", "toastAt": 1.0 }
+    },
+    {
+      "h": "Oder ganz<br>automatisch.",
+      "s": "Einstellungen → Intro überspringen → Automatisch.",
+      "art": { "type": "phone", "title": "Intro überspringen", "ok": "✓ Automatisch überspringen", "rows": [["Knopf zeigen · lernt je Serie", ""], ["Immer gleich: 20 s", ""], ["Aus", ""]] }
+    }
+  ],
+  "end": { "h": "Weniger Intro.<br>Mehr Serie.", "s": "Neu in ImperumTV." },
+  "caption": "Serien-Marathon ohne 50× dasselbe Intro 🍿 ImperumTV lernt bei jeder Serie, wann das Intro kommt – und springt genau drüber ⏭",
+  "hashtags": "#serien #bingewatching #firetvstick #iptv #streaming #fyp",
+  "music": "tango"
+}
