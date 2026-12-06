@@ -31,6 +31,8 @@ Stile (alle passen auf das Raster: Intro 2,6 s, jede Szene 3,6 s, Abschluss 3 s)
   ska      – Ska: Offbeat-Gitarre (Skank), laufender Bass, Bläser-Stöße, schnelle Hi-Hats
   boombap  – Hip-Hop der 90er: staubige Drums mit Swing, Vinyl-Knistern, warme Jazz-Klavier-Akkorde, 90 BPM-Gefühl
   kalimba  – ruhig und freundlich: Kalimba-Melodie, weicher Beat mit Rimshot, runder Bass, 100 BPM – gut für Anleitungen
+  gospel   – warm und gemeinsam: Orgel-Akkorde, Händeklatschen auf 2 und 4, Shuffle-Groove, Bass – 100 BPM
+  steelpan – Karibik: Steel-Drum-Melodie, leichter Beat mit Shaker, runder Bass, Dur – 100 BPM
 Ohne Stil wird er aus dem Startwert (z. B. der Video-ID) gewählt.
 """
 import sys, zlib
@@ -40,7 +42,7 @@ out, n_scenes = sys.argv[1], int(sys.argv[2])
 style = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else ''
 seed_txt = sys.argv[4] if len(sys.argv) > 4 else style
 seed = zlib.crc32(seed_txt.encode()) & 0xffffffff
-STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap']
+STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap', 'gospel', 'steelpan']
 if style not in STYLES:
     style = STYLES[seed % len(STYLES)]
 
@@ -595,6 +597,47 @@ elif style == 'boombap':                  # 100 BPM (Raster), halbes Tempo-Gefü
         if k % 3 == 0: m.add(lp(tone(ch[0] / 2, B * 2.4, 'sine', a=0.01, d=0.9, gain=0.42), 260), t)
         t += B; k += 1
     outro(prog[0][:3], B)
+
+elif style == 'gospel':                   # 100 BPM, Orgel + Klatschen auf 2 und 4, Shuffle
+    B = 0.6; prog = [['C4', 'E4', 'G4', 'A4'], ['F3', 'A3', 'C4', 'D4'], ['G3', 'B3', 'D4', 'F4'], ['C4', 'E4', 'G4', 'B4']]
+    def organ(nn, dur, g=0.05):
+        out = 0
+        for x in nn:
+            for h, a in ((1, 1), (2, 0.5), (3, 0.25), (4, 0.15)): out = out + tone(x * h, dur, 'sine', a=0.02, d=dur, gain=g * a)
+        return out
+    def clap(g=0.22): n = int(SR * 0.12); return hp(noise(n), 1200) * env(n, 0.001, 0.05) * g
+    sw = B / 2 * 0.2
+    t = 0.3; k = 0
+    while t < D - 0.4:
+        ch = notes(prog[(k // 6) % 4])
+        if k % 6 == 0: m.add(lp(organ(ch, B * 5.8), 3000), t, 1, -0.1)
+        if k % 3 == 0: m.add(lp(kick(), 500), t, 0.9)
+        if k % 3 == 1: m.add(clap(), t, 1, 0.15); m.add(clap(0.12), t + 0.012, 1, -0.15)
+        m.add(hat(g=0.07), t + B / 2 + sw, 1, 0.3)
+        m.add(lp(tone(ch[[0, 0, 2, 0, 1, 2][k % 6]] / 2, B * 0.8, 'tri', a=0.005, d=0.4, gain=0.34), 600), t)
+        t += B; k += 1
+    outro(prog[0][:3], B)
+
+elif style == 'steelpan':                 # 100 BPM, Steel-Drum-Melodie, Shaker, Dur
+    B = 0.6; prog = [['C4', 'E4', 'G4'], ['F3', 'A3', 'C4'], ['G3', 'B3', 'D4'], ['C4', 'E4', 'G4']]
+    def pan(freq, g=0.1):
+        n = int(SR * 0.9); t = np.arange(n) / SR
+        s = (np.sin(2 * np.pi * freq * t) + 0.5 * np.sin(2 * np.pi * freq * 2 * t) + 0.25 * np.sin(2 * np.pi * freq * 2.9 * t)) * np.exp(-t * 5)
+        return s * np.minimum(1, t / 0.004) * g
+    def shaker(g=0.05): n = int(SR * 0.07); return hp(noise(n), 5000) * env(n, 0.01, 0.04) * g
+    mel = [0, 1, 2, 1, 2, 0]
+    t = 0.3; k = 0
+    while t < D - 0.4:
+        ch = notes(prog[(k // 6) % 4])
+        if k % 3 == 0: m.add(lp(kick(soft=True), 700), t, 0.8)
+        if k % 6 == 3: m.add(lp(snare(0.5), 5000), t, 0.6)
+        m.add(shaker(), t + B / 2, 1, 0.3); m.add(shaker(0.03), t, 1, -0.3)
+        m.add(pan(ch[mel[k % 6]] * 2, 0.09), t, 1, -0.2)
+        if k % 2: m.add(pan(ch[(k + 2) % 3] * 2, 0.05), t + B / 2, 1, 0.25)
+        if k % 6 == 0: m.add(lp(tone(ch[0] / 2, B * 2.6, 'sine', a=0.01, d=1.0, gain=0.4), 280), t)
+        if k % 6 == 3: m.add(lp(tone(ch[2] / 2, B * 2.6, 'sine', a=0.01, d=1.0, gain=0.35), 280), t)
+        t += B; k += 1
+    outro(prog[0], B)
 
 else:                                     # garage: 2-Step mit Swing
     B = 0.45; prog = [['D3', 'F3', 'A3', 'C4'], ['G3', 'B3', 'D4', 'F4'], ['C4', 'E4', 'G4', 'B4'], ['A3', 'C4', 'E4', 'G4']]

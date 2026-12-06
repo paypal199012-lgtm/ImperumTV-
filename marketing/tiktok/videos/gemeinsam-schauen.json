@@ -1,0 +1,84 @@
+{
+  "id": "gemeinsam-schauen",
+  "title": "Gemeinsam schauen – mehrere Geräte gleichzeitig",
+  "version": "1.0.429",
+  "hook": {
+    "h": "Dein Kumpel jubelt –<br>du siehst das Tor noch nicht?",
+    "s": "Mit ImperumTV läuft das Spiel bei allen gleich.",
+    "art": {
+      "type": "tv",
+      "screen": "pitch",
+      "badge": "Sport Arena 1",
+      "toast": "📱 Kumpel: TOOOR!!",
+      "toastAt": 1.0
+    }
+  },
+  "scenes": [
+    {
+      "n": "SCHRITT 1",
+      "h": "Kachel „Gemeinsam“<br>öffnen.",
+      "s": "Neuen Code erstellen – auf Handy, Fire TV, iPhone oder Mac.",
+      "art": {
+        "type": "big",
+        "text": "482 913",
+        "small": "Dein Code für die anderen"
+      }
+    },
+    {
+      "n": "SCHRITT 2",
+      "h": "Die anderen geben<br>den Code ein.",
+      "s": "Bis zu 8 Geräte – Android und Apple gemischt.",
+      "art": {
+        "type": "cards",
+        "items": [
+          {
+            "t": "Fire TV – Wohnzimmer",
+            "v": "verbunden",
+            "ok": true,
+            "icon": "📺"
+          },
+          {
+            "t": "iPhone – Tim",
+            "v": "verbunden",
+            "ok": true,
+            "icon": "📱"
+          },
+          {
+            "t": "Handy – Lea",
+            "v": "verbunden",
+            "ok": true,
+            "icon": "📱"
+          }
+        ]
+      }
+    },
+    {
+      "h": "Alle sehen<br>dasselbe Bild.",
+      "s": "Die App gleicht automatisch ab – keiner ist mehr vorne.",
+      "art": {
+        "type": "tv",
+        "screen": "pitch",
+        "badge": "Sport Arena 1",
+        "toast": "👥 Synchron ✓",
+        "toastAt": 0.8
+      }
+    },
+    {
+      "h": "Einer pausiert –<br>alle pausieren.",
+      "s": "Gilt auch für Filme und Serien.",
+      "art": {
+        "type": "tv",
+        "screen": "movie",
+        "toast": "⏸  Pausiert von Tim",
+        "toastAt": 0.9
+      }
+    }
+  ],
+  "end": {
+    "h": "Zusammen schauen,<br>auch wenn ihr getrennt seid.",
+    "s": "Gemeinsam schauen – neu in ImperumTV."
+  },
+  "caption": "Nie wieder Spoiler im Gruppenchat ⚽ Mit „Gemeinsam schauen“ läuft das Spiel bei allen gleich – egal ob Fire TV, Handy oder iPhone 👥",
+  "hashtags": "#firetvstick #androidtv #iphone #fußball #watchparty #streaming #fyp",
+  "music": "gospel"
+}
