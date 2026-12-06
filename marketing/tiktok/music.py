@@ -33,6 +33,7 @@ Stile (alle passen auf das Raster: Intro 2,6 s, jede Szene 3,6 s, Abschluss 3 s)
   kalimba  – ruhig und freundlich: Kalimba-Melodie, weicher Beat mit Rimshot, runder Bass, 100 BPM – gut für Anleitungen
   gospel   – warm und gemeinsam: Orgel-Akkorde, Händeklatschen auf 2 und 4, Shuffle-Groove, Bass – 100 BPM
   steelpan – Karibik: Steel-Drum-Melodie, leichter Beat mit Shaker, runder Bass, Dur – 100 BPM
+  tango    – Tango: harte Staccato-Bassschläge, Bandoneon-Akkorde, Habanera-Rhythmus, Moll – 100 BPM
 Ohne Stil wird er aus dem Startwert (z. B. der Video-ID) gewählt.
 """
 import sys, zlib
@@ -42,7 +43,7 @@ out, n_scenes = sys.argv[1], int(sys.argv[2])
 style = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else ''
 seed_txt = sys.argv[4] if len(sys.argv) > 4 else style
 seed = zlib.crc32(seed_txt.encode()) & 0xffffffff
-STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap', 'gospel', 'steelpan']
+STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap', 'gospel', 'steelpan', 'tango']
 if style not in STYLES:
     style = STYLES[seed % len(STYLES)]
 
@@ -636,6 +637,25 @@ elif style == 'steelpan':                 # 100 BPM, Steel-Drum-Melodie, Shaker,
         if k % 2: m.add(pan(ch[(k + 2) % 3] * 2, 0.05), t + B / 2, 1, 0.25)
         if k % 6 == 0: m.add(lp(tone(ch[0] / 2, B * 2.6, 'sine', a=0.01, d=1.0, gain=0.4), 280), t)
         if k % 6 == 3: m.add(lp(tone(ch[2] / 2, B * 2.6, 'sine', a=0.01, d=1.0, gain=0.35), 280), t)
+        t += B; k += 1
+    outro(prog[0], B)
+
+elif style == 'tango':                    # 100 BPM, Moll, Staccato + Bandoneon, Habanera
+    B = 0.6; prog = [['A3', 'C4', 'E4'], ['D3', 'F3', 'A3'], ['E3', 'G3', 'B3'], ['A3', 'C4', 'E4']]
+    def bando(nn, dur, g=0.05):
+        out = 0
+        for x in nn:
+            out = out + tone(x, dur, 'saw', a=0.03, d=dur, gain=g) + tone(x * 1.004, dur, 'saw', a=0.03, d=dur, gain=g * 0.7)
+        return lp(out, 2200)
+    t = 0.3; k = 0
+    while t < D - 0.4:
+        ch = notes(prog[(k // 6) % 4])
+        m.add(lp(tone(ch[0] / 2, B * 0.35, 'tri', a=0.002, d=0.15, gain=0.5 if k % 3 == 0 else 0.32), 500), t)   # Staccato-Bass
+        if k % 3 == 0: m.add(lp(kick(), 600), t, 0.8)
+        if k % 6 in (1, 4): m.add(lp(snare(0.45), 3500), t + B * 0.5, 0.7)                                          # Habanera-Gefühl
+        if k % 6 == 0: m.add(bando(ch, B * 2.8, 0.045), t, 1, -0.15)
+        if k % 6 == 3: m.add(bando([x * 2 for x in ch[1:]], B * 1.4, 0.04), t, 1, 0.15)
+        if k % 2: m.add(lp(tone(ch[2] * 2, B * 0.4, 'sine', a=0.005, d=0.25, gain=0.06), 3000), t + B / 2, 1, 0.25)
         t += B; k += 1
     outro(prog[0], B)
 
