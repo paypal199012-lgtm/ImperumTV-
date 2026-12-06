@@ -228,10 +228,6 @@ struct SettingsScreen: View {
                         engine.vodEngine = Self.nextEngine(engine.vodEngine)
                     }
                     row("next", "Nächste Folge", autoNext ? "An · 10 s" : "Aus") { autoNext.toggle() }
-                    row("tv", "Sync-Messung (Test)", engine.probeOn ? "An" : "Aus") {
-                        engine.setProbe(!engine.probeOn)
-                        show(engine.probeOn ? "Sync-Messung an – Live-Sender öffnen" : "Sync-Messung aus")
-                    }
                     row("next", "Intro überspringen", introBtn ? "An · 20 s" : "Aus") { introBtn.toggle() }
                     row("tv", "Vollbild: Wischen", clickZap ? "Aus · nur Drücken" : "Schaltet um") { clickZap.toggle(); TVRemote.clickOnly = clickZap }
                 }

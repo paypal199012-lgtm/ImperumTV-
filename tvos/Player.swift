@@ -134,7 +134,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     // ---------- TEST „Gemeinsam schauen“: Sync-Messung ----------
-    @Published var probeOn: Bool = SyncTap.enabled
+    @Published var probeOn: Bool = { SyncTap.enabled = false; return false }()   // Messung nur noch zum Testen im Code; früher von Hand an → aus
     @Published var probeText: String?
     private var probeTimer: Timer?
     private var probeTick = 0
