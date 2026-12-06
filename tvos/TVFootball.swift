@@ -254,7 +254,11 @@ struct FootballScreen: View {
     @State private var note: String?
 
     private var list: [FMatch] {
-        data.matches.filter { m in
+        let now = Date()
+        return data.matches.filter { m in
+            // vorbei: nur noch kurz mit Ergebnis (Anstoß + 3 Std. ≈ 1 Std. nach Spielende); ohne Endstand spätestens 5 Std. nach Anstoß
+            if m.isOver && m.date < now.addingTimeInterval(-3 * 3600) { return false }
+            if !m.isOver && !m.isLive && m.date < now.addingTimeInterval(-5 * 3600) { return false }
             if league == "__live" { return m.isLive }
             return league.isEmpty || m.c == league
         }
