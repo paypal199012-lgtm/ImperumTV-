@@ -177,6 +177,15 @@ if PLATFORM == "IOS" and IPAD_SHOTS:
         ipad_shots(loc["id"], loc["attributes"].get("locale", "?"))
 
 must("PATCH", f"/v1/appStoreVersions/{ver_id}/relationships/build", {"data": {"type": "builds", "id": build_id}}, what="Build zuordnen")
+# Freigabe: sofort nach der Prüfung oder frühestens zu einem festen Zeitpunkt (RELEASE_AT, ISO-Zeit)
+REL = (os.environ.get("RELEASE_AT") or "").strip()
+if REL:
+    must("PATCH", f"/v1/appStoreVersions/{ver_id}", {"data": {"type": "appStoreVersions", "id": ver_id,
+         "attributes": {"releaseType": "SCHEDULED", "earliestReleaseDate": REL}}}, what="Freigabe-Zeitpunkt")
+    note("Freigabe frühestens ab " + REL + " (nach Apples Prüfung automatisch)")
+else:
+    must("PATCH", f"/v1/appStoreVersions/{ver_id}", {"data": {"type": "appStoreVersions", "id": ver_id,
+         "attributes": {"releaseType": "AFTER_APPROVAL"}}}, what="Freigabe nach Prüfung")
 # Erklärung für die Prüfer eintragen (Kontaktdaten bleiben wie in App Store Connect)
 st, rd = call("GET", f"/v1/appStoreVersions/{ver_id}/appStoreReviewDetail")
 rd_id = (rd.get("data") or {}).get("id") if st == 200 else None

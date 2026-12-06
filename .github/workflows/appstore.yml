@@ -21,6 +21,14 @@ on:
         description: 'Direkt bei Apple zur App-Store-Prüfung einreichen (nein = nur TestFlight)'
         type: boolean
         default: true
+      freigabe_ab:
+        description: 'Frühestens freigeben ab (ISO-Zeit, z. B. 2026-12-06T23:00:00Z) – leer = sofort nach Prüfung'
+        required: false
+        default: ''
+      neu:
+        description: 'Text „Neu in dieser Version“ – leer = Standardtext'
+        required: false
+        default: ''
   push:
     tags: ['appstore-*']   # Start: Markierung „appstore-1“, „appstore-2“ … auf web-ui setzen
 
@@ -29,7 +37,7 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.15'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.16'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Multi-View: bis zu 4 Sender gleichzeitig – auf der Startseite unter MULTI-VIEW.
         • Filme und Serien auf Wunsch in VLC, Infuse, Outplayer oder nPlayer öffnen.
@@ -113,6 +121,8 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           VERSION: ${{ env.APP_VERSION }}
+          RELEASE_AT: ${{ inputs.freigabe_ab }}
+          WHATS_NEW: ${{ inputs.neu }}
           BUILD_NO: ${{ github.run_number }}
         run: |
           python3 -m pip install --quiet "pyjwt[crypto]" 2>/dev/null || python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]"

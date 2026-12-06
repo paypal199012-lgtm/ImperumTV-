@@ -57,6 +57,8 @@ targets:
           - audio
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: "ImperumTV sucht deinen Fernseher im WLAN, um Sender darauf abzuspielen."
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.iptvplayer

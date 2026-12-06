@@ -1,0 +1,42 @@
+{
+  "id": "auf-fernseher",
+  "title": "Auf Fernseher – vom Handy auf den Smart TV",
+  "version": "1.0.429",
+  "hook": {
+    "h": "Fernseher ohne AirPlay?<br>Kein Problem.",
+    "s": "ImperumTV schickt den Sender direkt auf deinen Smart TV.",
+    "art": { "type": "tv", "screen": "black" }
+  },
+  "scenes": [
+    {
+      "n": "SCHRITT 1",
+      "h": "Sender starten,<br>📺 antippen.",
+      "s": "Im Player auf dem Handy oder iPhone.",
+      "art": { "type": "phone", "title": "Auf Fernseher abspielen", "rows": [["📺 Wohnzimmer-TV", "WLAN"], ["📺 Schlafzimmer", "WLAN"]] }
+    },
+    {
+      "n": "SCHRITT 2",
+      "h": "Fernseher<br>auswählen.",
+      "s": "Er muss nur im selben WLAN sein.",
+      "art": { "type": "phone", "title": "Auf Fernseher", "ok": "📺 Läuft auf Wohnzimmer-TV", "rows": [["Sport Arena 1", "live"]] }
+    },
+    {
+      "h": "Der Fernseher<br>spielt selbst.",
+      "s": "Bild in voller Qualität – ohne Verzögerung.",
+      "art": { "type": "tv", "screen": "pitch", "badge": "Sport Arena 1", "toast": "📺 Läuft auf Wohnzimmer-TV", "toastAt": 0.8 }
+    },
+    {
+      "h": "Und dein Handy<br>ist frei.",
+      "s": "Sperren, chatten, weglegen – der Fernseher läuft weiter.",
+      "art": { "type": "cards", "items": [
+        { "t": "Fernseher spielt", "v": "Sport Arena 1", "ok": true, "icon": "📺" },
+        { "t": "Handy gesperrt", "v": "läuft weiter", "ok": true, "icon": "📱" },
+        { "t": "Umschalten", "v": "in der App", "ok": true, "icon": "🔁" }
+      ] }
+    }
+  ],
+  "end": { "h": "Vom Handy<br>auf den großen Bildschirm.", "s": "„Auf Fernseher“ – neu in ImperumTV." },
+  "caption": "Dein Smart TV hat kein AirPlay? ImperumTV schickt den Sender trotzdem rüber – und dein Handy bleibt frei 📺📱",
+  "hashtags": "#smarttv #lgtv #iphone #android #streaming #techtipps #fyp",
+  "music": "steelpan"
+}
