@@ -2669,7 +2669,7 @@
     var STORE_BUILD = false;
 
     var Demo = {
-        ENABLED: false,                  // Demo ausgeblendet (zum Wiedereinschalten auf true setzen)
+        ENABLED: WEBOS,                  // nur auf LG (webOS): „Demo ansehen“ für die Prüfer im LG-Store; sonst ausgeblendet
         playlist: { id: 'demo', name: 'Demo', demo: true },
         account: function () { return { server: 'demo://imperumtv', username: 'demo', password: 'demo', demo: true }; },
         FILMS: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/',
@@ -6821,7 +6821,7 @@
             grid.appendChild(note);
         }
         if (!(this.loading && !lists.length)) {
-            lists.concat(Demo.ENABLED ? [Demo.playlist] : []).forEach(function (p) {
+            lists.concat(Demo.ENABLED && !lists.length ? [Demo.playlist] : []).forEach(function (p) {
                 var card = h('div', 'pl-card' + (p.demo ? ' pl-demo' : ''));
                 card.appendChild(h('div', 'pl-name', p.name));
                 card.appendChild(h('div', 'pl-url', playlistAddress(p)));
