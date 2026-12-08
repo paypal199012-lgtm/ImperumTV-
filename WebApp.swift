@@ -239,9 +239,10 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         func d(_ i: Int) -> Double { (a.count > i ? (a[i] as? NSNumber)?.doubleValue : nil) ?? 0 }
         func s(_ i: Int) -> String { a.count > i ? "\(a[i])" : "" }
         switch m {
-        case "open": player.open(s(0), CGRect(x: d(1), y: d(2), width: d(3), height: d(4)), in: contentArea, full: view.bounds)
+        case "open": lastOpenURL = s(0); player.open(s(0), CGRect(x: d(1), y: d(2), width: d(3), height: d(4)), in: contentArea, full: view.bounds)
         case "setRect": player.place(CGRect(x: d(0), y: d(1), width: d(2), height: d(3)), in: contentArea, full: view.bounds)
-        case "stop": player.stop()
+        case "stop": lastOpenURL = ""; player.stop()
+        case "setResume": resumeJSON = s(0)
         case "toggle": player.toggle()
         case "setResize": player.setResize(s(0))
         case "seekTo": player.seekTo(d(0))
@@ -322,6 +323,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         macViewport(force: true)
+        dropAttachScript()
         webView.evaluateJavaScript("location.href + ' | body=' + document.body.innerHTML.length + ' | app=' + (document.getElementById('app') ? document.getElementById('app').innerHTML.length : -1) + ' | w=' + innerWidth + 'x' + innerHeight") { r, e in
             NSLog("[ImperumTV-Web] geladen: %@ %@", "\(r ?? "")", "\(e?.localizedDescription ?? "")")
         }
@@ -336,9 +338,33 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
     }
 
     // Bricht der Web-Prozess ab (zu wenig Speicher): neu laden
+    // Mac: läuft gerade ein Sender/Film, bleibt das Bild an – nur die Oberfläche lädt neu und hängt sich wieder an den Player
+    private var lastOpenURL = ""
+    private var resumeJSON = ""
+    private var attachScript = false
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if ProcessInfo.processInfo.isiOSAppOnMac, player.isActive, !lastOpenURL.isEmpty, !resumeJSON.isEmpty {
+            NSLog("[ImperumTV-Web] Web-Prozess beendet – Wiedergabe läuft weiter, Oberfläche lädt neu")
+            let ucc = webView.configuration.userContentController
+            ucc.removeAllUserScripts()
+            ucc.addUserScript(WKUserScript(source: bridgeScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            ucc.addUserScript(WKUserScript(source: "window.__macAttach = { url: \(Self.jsString(lastOpenURL)), state: \(Self.jsString(resumeJSON)) }; try { window.__abState.playing = true; } catch (e) {}",
+                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            attachScript = true
+            webView.reload()
+            return
+        }
         player.stop()
+        lastOpenURL = ""
         webView.reload()
+    }
+    /// Nach dem Neuladen: das Anhängen gilt nur für dieses eine Mal
+    private func dropAttachScript() {
+        guard attachScript else { return }
+        attachScript = false
+        let ucc = web.configuration.userContentController
+        ucc.removeAllUserScripts()
+        ucc.addUserScript(WKUserScript(source: bridgeScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     // ---------- window.AndroidBridge für die Oberfläche ----------
@@ -414,6 +440,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             getVodEngine: function () { return S.vodEngine; },
             setVodEngine: function (m) { S.vodEngine = m === 'vlc' || m === 'apple' ? m : 'exo'; post('setVodEngine', [S.vodEngine]); },
             setNextEngine: P('setNextEngine'),
+            setResume: P('setResume'),
             // TEST „Gemeinsam schauen“: Sync-Messung
             setSpeed: function (v) { post('setSpeed', [+v || 1]); return true; },
             castAvailable: function () { return \(ProcessInfo.processInfo.isiOSAppOnMac ? "false" : "true"); },   // „Auf Fernseher“ nicht auf dem Mac
@@ -541,6 +568,8 @@ final class NativePlayer {
 
     private var useVLC = false
     private var active = false
+    /// läuft gerade etwas? (Mac: Oberfläche neu laden, ohne das Bild anzuhalten)
+    var isActive: Bool { active }
     private var isLive = false
     private var original: URL?
     private var triedVLC = false

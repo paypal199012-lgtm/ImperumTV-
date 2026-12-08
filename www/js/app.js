@@ -8114,6 +8114,43 @@
         }
     };
 
+    /**
+     * Mac: macOS beendet manchmal mitten beim Schauen den Browser-Baustein der Oberfläche (Speicher). Die App lädt die
+     * Oberfläche dann neu, das Bild läuft im Player aber weiter. Hier merken wir uns, was läuft, und hängen uns danach
+     * wieder daran (gleicher Sender/Film, gleiche Stelle) statt auf der Startseite neu anzufangen.
+     */
+    var MacResume = {
+        on: function () { try { return !!(AB && AB.isMac && AB.isMac() && AB.setResume); } catch (e) { return false; } },
+        save: function (ps) {
+            if (!this.on() || !ps) return;
+            try {
+                var it = ps.item(), small = ps.kind !== 'live' && ps.items.length <= 300;
+                AB.setResume(JSON.stringify({ kind: ps.kind, id: it && it.id, pl: Storage.get('playlistId', null),
+                    items: ps.kind === 'live' ? null : (small ? ps.items : [it]), index: small ? ps.index : 0 }));
+            } catch (e) { /* egal */ }
+        },
+        has: function () { return !!window.__macAttach; },
+        attach: function () {
+            var a = window.__macAttach, st = null, items = null, idx = -1, i;
+            window.__macAttach = null;
+            if (!a) return false;
+            try { st = JSON.parse(a.state); } catch (e) { st = null; }
+            if (st && String(st.pl) === String(Storage.get('playlistId', null))) {
+                if (st.kind === 'live') {
+                    items = Data.channels;
+                    for (i = 0; i < items.length; i++) if (String(items[i].id) === String(st.id)) { idx = i; break; }
+                } else if (Array.isArray(st.items) && st.items[st.index]) { items = st.items; idx = st.index; }
+            }
+            if (!items || idx < 0) { try { Player.stop(); } catch (e2) { /* egal */ } return false; }
+            Player.url = a.url; Player.gotReady = true; Player.gotFrame = true;
+            var ps = new PlayerScreen(items, idx, st.kind);
+            ps.attach = true;
+            Nav.push(ps);
+            try { Report.send('info', 'Mac: Oberfläche neu geladen – Wiedergabe lief weiter (' + st.kind + ')'); } catch (e3) { /* egal */ }
+            return true;
+        }
+    };
+
     /** Wartezeit bis zum Ersatzsender auch dem Android-Player sagen (stehendes Bild) */
     function applyStallWait() { try { if (AB && AB.setStallMs) AB.setStallMs(Settings.altWait || 1000); } catch (e) { /* egal */ } }
 
@@ -15916,8 +15953,10 @@
         Player.aspectKey = this.aspectKey();               // Bildformat dieses Senders/Films/dieser Serie
         Player.nextLangs = this.kind === 'live' ? '' : 'de,en';    // Filme/Serien: Deutsch, sonst Englisch
         // Sender, der dauerhaft mit VLC laufen soll: das Vorschaubild (eingebauter Player) nicht übernehmen
-        var reuse = this.handoff && this.kind === 'live' && !this.vlcNext && !EnginePick.want((this.item() || {}).id);
-        this.handoff = false;
+        var reuse = (this.handoff && this.kind === 'live' && !this.vlcNext && !EnginePick.want((this.item() || {}).id)) || this.attach;
+        if (this.attach) this.seekPending = 0;           // Mac: Bild lief weiter – nicht neu springen
+        this.handoff = false; this.attach = false;
+        try { MacResume.save(this); } catch (eMR) { /* egal */ }
         if (!this.openedAt || this.openedFor !== this.index) { this.openedAt = Date.now(); this.openedFor = this.index; }
         if (reuse && Player.keep(this.url(), null)) {
             this.engine = 'exo';
@@ -17378,7 +17417,10 @@
         /** Gespeicherte Listen: Lade-Animation kurz mit den gespeicherten Zahlen, dann los – frisch geladen wird im Hintergrund */
         function startCached(acc, c, pending) {
             Data.useCache(acc, c);
-            Sync.quick(T("ImperumTV wird gestartet …"), c.live.length, c.movies ? c.movies.length : -1, c.series ? c.series.length : -1, function () {
+            if (MacResume.has()) {                       // Mac: Bild lief weiter – ohne Lade-Animation gleich wieder in den Player
+                Nav.replace(new HomeScreen());
+                if (!MacResume.attach()) { Updater.autoCheck(); DevCheck.firstRun(); }
+            } else Sync.quick(T("ImperumTV wird gestartet …"), c.live.length, c.movies ? c.movies.length : -1, c.series ? c.series.length : -1, function () {
                 if (Remote.gone) return;                 // Liste wurde inzwischen gelöscht: die Auswahl bleibt stehen
                 Nav.replace(new HomeScreen());
                 Updater.autoCheck();
@@ -17404,6 +17446,7 @@
                 syncAll(acc, T("ImperumTV wird gestartet …"), function () {
                     if (Remote.gone) return;             // Liste wurde inzwischen gelöscht: die Auswahl bleibt stehen
                     Nav.replace(new HomeScreen());
+                    if (MacResume.has() && MacResume.attach()) return;
                     Updater.autoCheck();
                     DevCheck.firstRun();
                 }, function (e) {
