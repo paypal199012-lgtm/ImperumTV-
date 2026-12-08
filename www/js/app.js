@@ -7149,15 +7149,9 @@
             ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä'],
             ['Y', 'X', 'C', 'V', 'B', 'N', 'M', '.', '&', '+', 'ß']
         ],
-        /** iPhone/iPad (nicht Mac): eigene Tastatur des Geräts statt Tasten-Raster */
-        native: function () {
-            var c = document.body.classList;
-            return c.contains('ios') && c.contains('touch') && !c.contains('mac');
-        },
         /** Baut die Tasten. input: das Eingabefeld, das gefüllt wird. */
         build: function (input, prefix) {
             prefix = prefix || 'kb';
-            if (this.native()) return this.buildNative(input);
             var box = h('div', 'kbd');
             function changed() {
                 try { input.dispatchEvent(new Event('input')); } catch (e) { /* alte Browser */ }
@@ -7182,27 +7176,7 @@
             box.appendChild(last);
             return box;
         },
-        /** Handy-Tastatur: kein Raster, das Feld öffnet die Tastatur des iPhones/iPads (mit Diktieren). „Suchen“/„Fertig“ = Hauptknopf im Fenster */
-        buildNative: function (input) {
-            var box = h('div', 'kbd kbd-native');
-            box._input = input;
-            input.setAttribute('autocorrect', 'off');
-            input.setAttribute('autocapitalize', 'none');
-            input.setAttribute('spellcheck', 'false');
-            input.setAttribute('enterkeyhint', 'search');
-            input.addEventListener('keydown', function (ev) {
-                if ((ev.keyCode || ev.which) !== 13) return;
-                ev.preventDefault(); ev.stopPropagation();
-                input.blur();
-                try { input.dispatchEvent(new Event('change')); } catch (e) { /* egal */ }
-                var m = input.closest ? input.closest('#modal') : null, pb = m && m.querySelector('.modal-buttons .button.primary');
-                if (pb) pb.click();
-            });
-            // Tastatur gleich öffnen (klappt nur, solange das Antippen noch „läuft“)
-            Promise.resolve().then(function () { try { if (document.body.contains(input)) input.focus(); } catch (e) { /* egal */ } });
-            return box;
-        },
-        first: function (box) { return box._input || box.querySelector('.kbd-key'); }
+        first: function (box) { return box.querySelector('.kbd-key'); }
     };
 
     /** Suchvergleich: Groß/Klein egal, alle Wörter müssen vorkommen */
@@ -7239,7 +7213,7 @@
         function changed() {
             var q = input.value.trim();
             var n = q.length ? count(q) : 0;
-            info.textContent = !q.length ? (Keyboard.native() ? '' : T("Tippe mit den Pfeiltasten und OK.")) :
+            info.textContent = !q.length ? T("Tippe mit den Pfeiltasten und OK.") :
                 (opts && opts.people && searchNorm(q).length >= 4 ? Tf("{0} Treffer · Schauspieler werden beim Suchen mitgesucht", [n]) : Tf("{0} Treffer", [n]));
         }
         input._onType = changed;
@@ -13550,7 +13524,7 @@
     function SearchScreen() { this.query = ''; this.timer = null; }
     SearchScreen.prototype.render = function (root) {
         var self = this;
-        root.appendChild(topbar(T("Suche"), Keyboard.native() ? '' : T("Tippen mit Pfeiltasten und OK · ▶ zu den Ergebnissen")));
+        root.appendChild(topbar(T("Suche"), T("Tippen mit Pfeiltasten und OK · ▶ zu den Ergebnissen")));
         var wrap = h('div', 'search-wrap');
         var input = h('input', 'input search-input');
         input.type = 'text';
@@ -17370,7 +17344,6 @@
         if (AB && AB.deviceMacKey) { document.body.classList.add('ios'); IosBack.init(); }
         // Mac (iPad-App auf dem Mac): Maus statt Finger – normale Größe statt der großen iPhone-Zeilen
         try { if (AB && AB.isMac && AB.isMac()) document.body.classList.add('mac'); } catch (eMac) { /* egal */ }
-        if (Keyboard.native()) document.body.classList.add('ioskb');     // iPhone/iPad: eigene Tastatur statt Raster
         // Android/Fire TV: sparsamere Effekte (schwache Grafikchips)
         if (AB) document.body.classList.add('lowfx');
 

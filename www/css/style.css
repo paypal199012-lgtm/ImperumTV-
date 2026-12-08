@@ -2266,11 +2266,3 @@ body.video-mode:not(.osd) .party-badge { opacity: .55; }
 .tvcast-head { font-size: 40px; font-weight: 700; color: #fff; }
 .tvcast-sub { margin-top: 12px; font-size: 30px; color: #e8e2c8; }
 .tvcast-tip { margin-top: 18px; font-size: 24px; color: rgba(255, 255, 255, .7); line-height: 1.35; }
-
-/* ---------- iPhone/iPad: eigene Tastatur des Geräts statt Tasten-Raster ---------- */
-body.ioskb .kbd-native { display: none; }
-body.ioskb .search-wrap { right: 70px; width: auto; top: 110px; }
-body.ioskb .search-wrap .search-input { width: 100%; box-sizing: border-box; border: 2px solid rgba(217,176,102,.7); }
-body.ioskb .search-results { left: 46px; top: 230px; }
-body.ioskb .kbd-box { top: 40px; transform: none; }
-body.ioskb .kbd-box .search-input { width: 100%; box-sizing: border-box; }
