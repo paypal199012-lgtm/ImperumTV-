@@ -16588,6 +16588,10 @@
         } else {
             name.textContent = it.name;
         }
+        // Was wirklich ankommt (z. B. „1080p · 50 fps“, auch wenn der Sender „4K“ heißt) – nur wo der Player das meldet
+        this.resPill = h('span', 'pb-res hidden');
+        name.appendChild(this.resPill);
+        this.updateRes();
         info.appendChild(name);
 
         if (this.kind === 'live') {
@@ -16934,7 +16938,25 @@
         this.scrubPill.style.left = (dur > 0 ? Math.min(100, to / dur * 100) : 0) + '%';
         bar.classList.add('scrubbing');
     };
+    /** Schild mit der echten Auflösung in der Senderleiste auffrischen */
+    PlayerScreen.prototype.updateRes = function () {
+        var p = this.resPill, t = '';
+        if (!p) return;
+        try {
+            if (typeof AB !== 'undefined' && AB && typeof AB.videoInfo === 'function') {
+                var v = JSON.parse(AB.videoInfo() || '{}'), w = v.w || 0, hh = v.h || 0, fps = v.fps || 0;
+                if (w > 0 && hh > 0) {
+                    t = w >= 3000 || hh >= 2000 ? '4K' : hh >= 1000 && hh <= 1100 ? '1080p' : hh >= 700 && hh <= 760 ? '720p' : hh + 'p';
+                    if (fps >= 10) t += ' · ' + Math.round(fps) + ' fps';
+                }
+            }
+        } catch (e) { t = ''; }
+        if (p.textContent !== t) p.textContent = t;
+        p.classList.toggle('hidden', !t);
+        p.classList.toggle('uhd', t.indexOf('4K') === 0);
+    };
     PlayerScreen.prototype.updateBar = function () {
+        this.updateRes();
         if (this.barFill && !this.scrubT) { var pb = this.barFill.parentNode; if (pb) pb.classList.remove('scrubbing'); }
         if (this.kind === 'live') {
             var cur = this.liveFill && this.epgNow();

@@ -37,7 +37,7 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.17'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.18'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Multi-View: bis zu 4 Sender gleichzeitig – auf der Startseite unter MULTI-VIEW.
         • Filme und Serien auf Wunsch in VLC, Infuse, Outplayer oder nPlayer öffnen.

@@ -1733,6 +1733,9 @@ body.preview-mode #app::before, body.video-mode #app::before { display: none; }
 .pb-behind { display: inline-block; margin-left: 16px; padding: 2px 14px; border-radius: 20px; font-size: 24px; font-weight: 700; vertical-align: middle;
   color: #ffcc80; background: rgba(255,152,0,.16); border: 2px solid rgba(255,183,77,.7); }
 .pb-behind.hidden { display: none; }
+.pb-res { display: inline-block; margin-left: 16px; padding: 2px 10px; border-radius: 6px; border: 2px solid rgba(217,176,102,.8); color: #f4dc9e; font-size: 18px; font-weight: 700; vertical-align: 5px; }
+.pb-res.uhd { background: #d9b066; color: #1a1408; border-color: #d9b066; }
+.pb-res.hidden { display: none; }
 
 /* „Was ist neu“ nach einem Update */
 .wn-box { width: 1040px; max-width: 92vw; text-align: left; }
