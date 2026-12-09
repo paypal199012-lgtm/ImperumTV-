@@ -50,6 +50,8 @@ struct LiveScreen: View {
     @State private var askPin = false
     /// Qualitätswahl offen für diesen Sender
     @State private var qualityFor: MergeGroup?
+    /// Zuletzt ausgewählte Senderzeile – von rechts (Vorschau/Knöpfe) zurück landet man wieder hier statt unten in der Liste
+    @State private var lastCh: Int?
 
     private var channels: [TVItem] {
         _ = store.unlockTick
@@ -194,10 +196,20 @@ struct LiveScreen: View {
         }
         .frame(width: 1920, height: 1080)
         .defaultFocus($focus, .ch(playingRepId ?? channels.first?.id ?? 0))
-        .onChange(of: focus) { _, f in
+        .onChange(of: focus) { old, f in
             switch f {
             case .cat(let c)?: cat = c
-            case .ch(let id)?: shown = groups.first { $0.rep.id == id }?.rep
+            case .ch(let id)?:
+                // Aus einem anderen Bereich in die Liste gekommen (z. B. von den Knöpfen rechts): tvOS nimmt die Zeile,
+                // die am nächsten zum Knopf liegt – meist die unterste. Stattdessen zurück zum zuletzt gewählten Sender.
+                var cameFromList = false
+                if case .ch? = old { cameFromList = true }
+                if !cameFromList, let last = lastCh, last != id, groups.contains(where: { $0.rep.id == last }) {
+                    DispatchQueue.main.async { focus = .ch(last) }
+                    return
+                }
+                lastCh = id
+                shown = groups.first { $0.rep.id == id }?.rep
             default: break
             }
         }
