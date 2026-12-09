@@ -53,7 +53,7 @@ struct PosterCard: View {
             }
             .padding(10)
         }
-        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 12)), scale: 1.05))
+        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 12)), scale: 1.05, menu: true))
     }
 }
 

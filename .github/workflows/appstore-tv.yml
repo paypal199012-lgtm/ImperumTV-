@@ -37,14 +37,10 @@ jobs:
   upload:
     runs-on: macos-15-intel
     env:
-      TV_VERSION: '1.9'
+      TV_VERSION: '1.10'
       WHATS_NEW: |
-        • Sport: neben Fußball jetzt auch Eishockey, Basketball, Football, Formel 1, UFC, Tennis und Wrestling – mit Spielstand.
-        • „Verpasst?“: Sendungen der letzten Tage von Anfang an schauen (bei Sendern mit Aufzeichnung).
-        • Erinnerungen: im Programm eine spätere Sendung mit OK merken – ImperumTV fragt zum Start, ob umgeschaltet wird.
-        • Support-Chat direkt am Apple TV (Einstellungen → Konto).
-        • Fernhilfe deutlich schneller: Der Support sieht dein Bild nahezu sofort.
-        • Fernbedienung: Wischen und leichtes Tippen lösen nichts mehr aus Versehen aus, Bildformat-Auswahl wirkt sofort.
+        • Live TV: Wer von der Vorschau zurück in die Senderliste geht, landet wieder beim zuletzt gewählten Sender.
+        • Bessere Lesbarkeit: Der ausgewählte Sender ist farbig hervorgehoben, der Name bleibt gut lesbar.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:
