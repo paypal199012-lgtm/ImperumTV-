@@ -111,6 +111,9 @@ struct GoldStyle: ButtonStyle {
     var ring: Bool = true
     /// Knopf: im Fokus ganz gold mit dunkler Schrift
     var solid: Bool = false
+    /// Zeile/Kachel mit Kontextmenü (lange OK drücken): neuere tvOS-Versionen legen dort beim Fokus eine eigene
+    /// helle Fläche unter den Inhalt – helle Schrift wäre dann unsichtbar. Deshalb im Fokus gold mit dunkler Schrift.
+    var menu: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
         GoldBody(configuration: configuration, style: self)
@@ -123,12 +126,13 @@ private struct GoldBody: View {
     @Environment(\.isFocused) private var focused
 
     var body: some View {
-        let fill: Color = focused ? (style.solid ? UI.gold : style.focusFill) : (style.active ? style.activeFill : style.normal)
+        let bright = (style.solid || style.menu) && focused
+        let fill: Color = bright ? UI.gold : (focused ? style.focusFill : (style.active ? style.activeFill : style.normal))
         configuration.label
-            .foregroundColor(style.solid && (focused || style.normal == UI.gold) ? UI.dark : UI.text)
+            .foregroundColor(bright || (style.solid && style.normal == UI.gold) ? UI.dark : UI.text)
             .background(style.shape.fill(fill))
             .overlay(style.shape.stroke(style.border, lineWidth: style.borderWidth))
-            .overlay(style.shape.stroke(UI.gold, lineWidth: focused && style.ring && !style.solid ? 4 : 0).padding(-2))
+            .overlay(style.shape.stroke(UI.gold, lineWidth: focused && style.ring && !style.solid && !style.menu ? 4 : 0).padding(-2))
             .shadow(color: focused && style.ring ? UI.gold.opacity(0.45) : .clear, radius: 14)
             .scaleEffect(focused ? style.scale : 1)
             .opacity(configuration.isPressed ? 0.8 : 1)

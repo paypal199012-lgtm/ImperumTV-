@@ -433,7 +433,7 @@ struct ProfilesScreen: View {
                             }
                             .padding(24)
                         }
-                        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 24)), scale: 1.05))
+                        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 24)), scale: 1.05, menu: true))
                         .contextMenu {
                             if p.id != "p0" { Button("Profil löschen", role: .destructive) { remove(p) } }
                         }

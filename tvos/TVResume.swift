@@ -449,7 +449,7 @@ struct ContinueScreen: View {
                             }
                             .padding(10)
                         }
-                        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 14)), scale: 1.04))
+                        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 14)), scale: 1.04, menu: true))
                         .contextMenu { Button("Aus Weiterschauen entfernen") { resume.remove(e) } }
                     }
                 }

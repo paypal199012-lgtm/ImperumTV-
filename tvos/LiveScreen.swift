@@ -137,7 +137,7 @@ struct LiveScreen: View {
                             .padding(.horizontal, 22)
                             .frame(height: 86)
                         }
-                        .buttonStyle(GoldStyle(active: engine.kind == .live && g.variants.contains { $0.id == engine.item?.id }))
+                        .buttonStyle(GoldStyle(active: engine.kind == .live && g.variants.contains { $0.id == engine.item?.id }, menu: true))
                         .remoteFocused($focus, equals: .ch(ch.id))
                         .id(ch.id)
                         .contextMenu {
