@@ -1,0 +1,51 @@
+{
+  "id": "farbthema-rot",
+  "title": "Neu: Farbthema Rot + Updates ohne Installieren",
+  "version": "1.0.442",
+  "timer": 12,
+  "hook": {
+    "h": "Deine App<br>in Rot? 🔴",
+    "s": "In 12 Sekunden umgestellt.",
+    "art": { "type": "logo" }
+  },
+  "scenes": [
+    {
+      "n": "SCHRITT 1",
+      "h": "Einstellungen →<br>Farbthema.",
+      "s": "Direkt in ImperumTV.",
+      "art": {
+        "type": "menu",
+        "path": "ImperumTV › Einstellungen",
+        "rows": [["Farbthema", "Gold"], ["Sender-Ampel", "An"], ["Schlaf-Timer", "Aus"]],
+        "hl": 0
+      }
+    },
+    {
+      "n": "SCHRITT 2",
+      "h": "„Rot“ wählen.",
+      "s": "Neu – neben Gold, Blau, Smaragd & Co.",
+      "art": {
+        "type": "cards",
+        "items": [
+          { "t": "Gold", "v": "Standard", "icon": "★" },
+          { "t": "Blau", "v": "kühl", "icon": "●" },
+          { "t": "Rot", "v": "NEU", "ok": true, "icon": "●" }
+        ]
+      }
+    },
+    {
+      "h": "Fertig – alles in Rot.",
+      "s": "Sender, Filme, Serien: gleiche App, neuer Look.",
+      "art": { "type": "tv", "screen": "pitch", "badge": "Sport Arena 1 · FHD", "toast": "Farbthema: Rot", "toastAt": 0.8 }
+    },
+    {
+      "h": "Neues kommt jetzt<br>von selbst.",
+      "s": "Viele Verbesserungen ganz ohne Installieren.",
+      "art": { "type": "big", "text": "0 Klicks", "small": "Updates im Hintergrund" }
+    }
+  ],
+  "end": { "h": "ImperumTV holen", "s": "Fire TV · Android · iPhone · Mac · Windows", "code": "2336102" },
+  "caption": "Neues Farbthema Rot 🔴 – und Verbesserungen kommen jetzt ganz ohne Installieren. Einstellungen → Farbthema → Rot.",
+  "hashtags": "#firetvstick #iptvplayer #imperumtv #androidtv #firetv #techtipps #neu",
+  "music": "waltz"
+}
