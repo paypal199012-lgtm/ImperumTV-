@@ -398,7 +398,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
           window.__abSet = function (o) { for (var k in o) S[k] = o[k]; };
           function list(kind) { try { return JSON.parse(kind === 'text' ? S.text : S.audio) || []; } catch (e) { return []; } }
           window.AndroidBridge = {
-            open: function (u, x, y, w, h) { S.playing = true; S.pos = 0; S.dur = 0; S.audio = '[]'; S.text = '[]'; S.vw = 0; S.vh = 0; S.fps = 0; post('open', [u, x, y, w, h]); },
+            open: function (u, x, y, w, h) { S.playing = true; S.pos = 0; S.dur = 0; S.audio = '[]'; S.text = '[]'; post('open', [u, x, y, w, h]); },
             setRect: P('setRect'),
             stop: function () { S.playing = false; post('stop'); },
             toggle: function () { S.playing = !S.playing; post('toggle'); },
@@ -432,7 +432,6 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             codecCaps: function () { return S.caps || ''; },
             tzMinutes: function () { return S.tz; },
             netInfo: function () { return '{"kbps":' + (S.kbps || 0) + '}'; },
-            videoInfo: function () { return JSON.stringify({ w: S.vw || 0, h: S.vh || 0, fps: S.fps || 0 }); },
             getBuffer: function () { return S.buffer; },
             setBuffer: function (m) { S.buffer = m; post('setBuffer', [m]); },
             hasVlc: function () { return true; },
@@ -955,25 +954,7 @@ final class NativePlayer {
                 if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = Int(e.observedBitrate / 1000) }
             }
         }
-        // Was wirklich ankommt: Bildgröße und Bilder pro Sekunde (für das Schild „1080p · 50 fps“ in der Senderleiste)
-        var vw = 0, vh = 0, fps = 0.0
-        if active {
-            if useVLC {
-                let sz = vlc.videoSize
-                vw = Int(sz.width); vh = Int(sz.height)
-                if let infos = vlc.media?.tracksInformation as? [[String: Any]],
-                   let v = infos.first(where: { ($0[VLCMediaTracksInformationType] as? String) == VLCMediaTracksInformationTypeVideo }),
-                   let num = (v[VLCMediaTracksInformationFrameRate] as? NSNumber)?.doubleValue,
-                   let den = (v[VLCMediaTracksInformationFrameRateDenominator] as? NSNumber)?.doubleValue, num > 0, den > 0 {
-                    fps = num / den
-                }
-            } else if let item = av.currentItem {
-                vw = Int(item.presentationSize.width); vh = Int(item.presentationSize.height)
-                if let t = item.tracks.first(where: { $0.assetTrack?.mediaType == .video }) { fps = Double(t.currentVideoFrameRate) }
-            }
-        }
         var out: [String: Any] = ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
-                "vw": vw, "vh": vh, "fps": (fps * 100).rounded() / 100,
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
         // TEST Sync-Messung: Zeitmarke des gezeigten Bildes ≈ erste PCR + VLC-Zeit
         if SyncTap.enabled {
