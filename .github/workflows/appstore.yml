@@ -37,16 +37,9 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.17'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.18'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Multi-View: bis zu 4 Sender gleichzeitig – auf der Startseite unter MULTI-VIEW.
-        • Filme und Serien auf Wunsch in VLC, Infuse, Outplayer oder nPlayer öffnen.
-        • Live TV läuft jetzt mit VLC: auch sehr große Sender (60 Bilder pro Sekunde) starten zuverlässig und laufen flüssig.
-        • Live TV: Liegt das Bild zurück, springt ein Knopf direkt zum Live-Bild.
-        • iPhone: kleinere Schrift in Live TV, Filme und Serien – mehr auf einen Blick.
-        • Mac: Breitbild-Fenster, frei vergrößerbar, in normaler Größe wie am Computer – mit Lautstärke-Regler im Player.
-        • Favoriten: Die Anzahl in der Kategorie Favoriten ist sofort aktuell.
-        • iPad: auch in geteilter Ansicht und im Fenstermodus.
+        • iPhone und iPad: Die Kategorien-Spalte in Live TV, Filme und Serien springt beim Antippen einer Kategorie nicht mehr nach ganz oben – sie bleibt dort, wo du hingescrollt hast.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
