@@ -173,8 +173,33 @@ enum FB {
         }
     }
 
+    private static func firstInt(_ pattern: String, _ text: String, group: Int = 1) -> Int? {
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let r = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let g = Range(r.range(at: group), in: text) else { return nil }
+        return Int(text[g])
+    }
+
+    /// Darts-WM: Sender mit genau diesem Tag im Namen zuerst, dann allgemeine Darts-Sender (z. B. SPORT1).
+    /// Andere Tage: spätere nie, frühere nur heute und ganz unten (der Anbieter benennt Event-Sender oft spät um).
+    static func darts(_ m: FMatch, _ idx: [Indexed]) -> [TVItem] {
+        let n = firstInt("tag\\s*(\\d+)", m.ti ?? "") ?? 0
+        let today = Calendar.current.isDateInToday(m.date)
+        guard let re = try? NSRegularExpression(pattern: "(^|[^a-z])(darts|pdc|sport1)([^a-z]|$)") else { return [] }
+        var sure: [(Int, TVItem)] = [], more: [TVItem] = [], old: [TVItem] = []
+        for it in idx where re.firstMatch(in: it.f, range: NSRange(it.f.startIndex..., in: it.f)) != nil {
+            let d = firstInt("(^|[^a-z])(tag|day)\\s*(\\d{1,2})([^0-9]|$)", it.f, group: 3)
+            if d == nil || n == 0 { more.append(it.item) }
+            else if d == n { sure.append((firstInt("session\\s*(\\d)", it.f) ?? 0, it.item)) }
+            else if let d = d, d < n, today { old.append(it.item) }
+        }
+        let first = sure.sorted { $0.0 < $1.0 }.map { $0.1 }
+        return Array((first + more + old).prefix(20))
+    }
+
     /// Sender, die beide Vereine im Namen tragen – bei Rennen/Kampfabenden: die Wörter des Titels
     static func channels(_ m: FMatch, _ idx: [Indexed]) -> [TVItem] {
+        if m.c == "PDC" { return darts(m, idx) }
         if m.isEvent {
             let tw = words(FTeam(n: m.ti ?? "", s: "", l: nil))
             if tw.isEmpty { return [] }
