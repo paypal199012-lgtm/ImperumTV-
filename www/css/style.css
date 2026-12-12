@@ -443,6 +443,19 @@ body.preview-mode #app { background: transparent; }
     padding: 5px 14px; border-radius: 9px; white-space: nowrap;
 }
 .pb-btn.focused .pb-tip { display: block; }
+/* Einstellung „Knöpfe im Player“: Groß / Sehr groß (iPhone/iPad – leichter zu treffen) */
+body.btn-l .pb-btn { width: 88px; height: 88px; margin: 0 7px; }
+body.btn-l .pb-ic { line-height: 88px; font-size: 36px; }
+body.btn-l .pb-tip { bottom: 106px; font-size: 26px; }
+body.btn-l .pb-btn.pb-gap { margin-left: 34px; }
+body.btn-l .pb-btn.pb-gap-r { margin-right: 38px; }
+body.btn-xl .pb-head { flex-wrap: wrap; }
+body.btn-xl .pb-buttons { flex: 1 0 100%; margin: 22px 0 0; text-align: center; }
+body.btn-xl .pb-btn { width: 112px; height: 112px; margin: 0 9px; }
+body.btn-xl .pb-ic { line-height: 112px; font-size: 46px; }
+body.btn-xl .pb-tip { bottom: 130px; font-size: 28px; }
+body.btn-xl .pb-btn.pb-gap { margin-left: 40px; }
+body.btn-xl .pb-btn.pb-gap-r { margin-right: 44px; }
 .pb-btn.arm .pb-tip { display: block; background: #fff; color: #1a1408; }
 .pb-btn.arm { box-shadow: 0 0 0 3px #fff; }
 /* Spul-Knöpfe und „Nächste Folge“ mit Abstand – beim schnellen Drücken landet man nicht aus Versehen daneben */
