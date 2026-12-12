@@ -39,7 +39,7 @@ jobs:
     env:
       TV_VERSION: '1.11'
       WHATS_NEW: |
-        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele.
+        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele. Sender, die genau diesen Tag zeigen, stehen ganz oben.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:

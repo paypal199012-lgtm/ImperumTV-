@@ -39,7 +39,8 @@ jobs:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
       APP_VERSION: '1.19'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele, dazu passende Sender aus deiner Liste.
+        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele. Sender, die genau diesen Tag zeigen, stehen ganz oben.
+        • Serien: „Nächste Folge“ hat jetzt Abstand zu „10 s vor“ und braucht mitten in der Folge einen zweiten Druck – so springst du beim Vorspulen nicht mehr aus Versehen weiter.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
