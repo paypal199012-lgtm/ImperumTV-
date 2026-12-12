@@ -37,9 +37,9 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.18'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.19'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • iPhone und iPad: Die Kategorien-Spalte in Live TV, Filme und Serien springt beim Antippen einer Kategorie nicht mehr nach ganz oben – sie bleibt dort, wo du hingescrollt hast.
+        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele, dazu passende Sender aus deiner Liste.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
