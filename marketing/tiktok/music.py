@@ -35,6 +35,7 @@ Stile (alle passen auf das Raster: Intro 2,6 s, jede Szene 3,6 s, Abschluss 3 s)
   steelpan – Karibik: Steel-Drum-Melodie, leichter Beat mit Shaker, runder Bass, Dur – 100 BPM
   tango    – Tango: harte Staccato-Bassschläge, Bandoneon-Akkorde, Habanera-Rhythmus, Moll – 100 BPM
   waltz    – Walzer: 3/4-Takt, Bass auf 1, Streicher-Akkorde auf 2 und 3, Glockenspiel-Melodie, Dur – 150 BPM
+  celtic   – Irischer Jig: 6/8-Takt, Flöten-Melodie (pentatonisch), Bordun-Ton, weiche Rahmentrommel, G-Dur
 Ohne Stil wird er aus dem Startwert (z. B. der Video-ID) gewählt.
 """
 import sys, zlib
@@ -44,7 +45,7 @@ out, n_scenes = sys.argv[1], int(sys.argv[2])
 style = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else ''
 seed_txt = sys.argv[4] if len(sys.argv) > 4 else style
 seed = zlib.crc32(seed_txt.encode()) & 0xffffffff
-STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap', 'gospel', 'steelpan', 'tango', 'waltz']
+STYLES = ['drama', 'upbeat', 'chill', 'playful', 'epic', 'tech', 'funk', 'ambient', 'house', 'trap', 'synthwave', 'piano', 'garage', 'cinematic', 'latin', 'disco', 'reggae', 'jazz', 'dnb', 'bossa', 'lullaby', 'afro', 'chiptune', 'rock', 'ska', 'kalimba', 'boombap', 'gospel', 'steelpan', 'tango', 'waltz', 'celtic']
 if style not in STYLES:
     style = STYLES[seed % len(STYLES)]
 
@@ -681,6 +682,23 @@ elif style == 'waltz':                    # 150 BPM im 3/4-Takt, Dur, Streicher 
         if k % 6 == 5: m.add(bell(ch[1] * 2, 0.045), t + B / 2, 1, -0.2)
         t += B; k += 1
     outro(prog[0], B)
+
+elif style == 'celtic':                   # Jig im 6/8-Takt, G-Dur, Flöte + Bordun + Rahmentrommel
+    B = 0.22; prog = [['G3', 'B3', 'D4'], ['C4', 'E4', 'G4'], ['A3', 'C4', 'E4'], ['G3', 'B3', 'D4']]
+    scale = [x * 2 for x in notes(['G4', 'A4', 'B4', 'D5', 'E5'])] + [f('G4') * 4]
+    def flute(freq, dur, g=0.09): return lp(tone(freq, dur, 'sine', a=0.02, d=dur * 0.9, gain=g) + tone(freq * 2, dur, 'sine', a=0.02, d=dur * 0.5, gain=g * 0.15), 5000)
+    tune = [0, 1, 2, 3, 2, 1, 2, 3, 4, 3, 2, 1, 0, 2, 4, 5, 4, 3, 2, 1, 0, 1, 2, 0]
+    t = 0.3; k = 0
+    while t < D - 0.5:
+        ch = notes(prog[(k // 12) % 4])
+        if k % 12 == 0:                   # Bordun: Grundton + Quinte, lange liegend
+            dur = min(12 * B, D - t)
+            m.add(lp(tone(ch[0] / 2, dur, 'saw', a=0.15, d=dur, gain=0.05) + tone(ch[2] / 2, dur, 'saw', a=0.15, d=dur, gain=0.035), 700), t)
+        if k % 3 == 0: m.add(lp(kick(soft=True), 500), t, 0.5 if k % 6 == 0 else 0.3)
+        m.add(flute(scale[tune[k % len(tune)]], B * 0.95), t, 1, 0.1)
+        if k % 6 == 3: m.add(lp(tone(ch[1], B * 2, 'tri', a=0.005, d=0.3, gain=0.08), 2500), t, 1, -0.2)
+        t += B; k += 1
+    outro(prog[0], B * 2)
 
 else:                                     # garage: 2-Step mit Swing
     B = 0.45; prog = [['D3', 'F3', 'A3', 'C4'], ['G3', 'B3', 'D4', 'F4'], ['C4', 'E4', 'G4', 'B4'], ['A3', 'C4', 'E4', 'G4']]

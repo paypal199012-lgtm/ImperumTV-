@@ -22,6 +22,8 @@ struct FMatch: Decodable, Identifiable, Hashable {
     let mn: String?
     let ti: String?
     let sub: String?
+    /// Uhrzeit steht noch nicht fest (z. B. Darts-WM-Session ohne Angabe)
+    let nt: Bool
     /// Rennen, Kampfabend, Show … (ohne zwei Mannschaften)
     var isEvent: Bool { h.n.isEmpty && a.n.isEmpty }
     var title: String { isEvent ? (ti ?? "") : h.display + " – " + a.display }
@@ -31,7 +33,7 @@ struct FMatch: Decodable, Identifiable, Hashable {
     var isOver: Bool { s == "FINISHED" || s == "AWARDED" }
     var hasScore: Bool { sc.count == 2 && sc[0] != nil && sc[1] != nil && (isLive || isOver || date <= Date()) }
 
-    enum CodingKeys: String, CodingKey { case id, c, t, s, h, a, sc, mn, ti, sub }
+    enum CodingKeys: String, CodingKey { case id, c, t, s, h, a, sc, mn, ti, sub, nt }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: CodingKeys.self)
         if let i = try? k.decode(Int.self, forKey: .id) { id = String(i) } else { id = (try? k.decode(String.self, forKey: .id)) ?? UUID().uuidString }
@@ -44,6 +46,7 @@ struct FMatch: Decodable, Identifiable, Hashable {
         mn = try? k.decode(String.self, forKey: .mn)
         ti = try? k.decode(String.self, forKey: .ti)
         sub = try? k.decode(String.self, forKey: .sub)
+        nt = (try? k.decode(Bool.self, forKey: .nt)) ?? false
     }
     static func == (l: FMatch, r: FMatch) -> Bool { l.id == r.id && l.s == r.s && l.sc == r.sc && l.mn == r.mn }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -72,7 +75,7 @@ private struct FResponse: Decodable {
 enum FB {
     /// Sportarten wie in der App (Eishockey = alle Ligen, auch NHL und DEL)
     static let sports: [(String, String)] = [("fb", "Fußball"), ("ice", "Eishockey"), ("nba", "Basketball · NBA"), ("nfl", "Football · NFL"),
-        ("f1", "Formel 1"), ("ufc", "UFC"), ("tennis", "Tennis"), ("wwe", "Wrestling · WWE")]
+        ("f1", "Formel 1"), ("ufc", "UFC"), ("tennis", "Tennis"), ("darts", "Darts"), ("wwe", "Wrestling · WWE")]
     static let leagues: [(String, String)] = [("", "Alle"), ("__live", "● Jetzt live"), ("BL1", "Bundesliga"), ("BL2", "2. Bundesliga"),
         ("DFB", "DFB-Pokal"), ("CL", "Champions League"), ("EL", "Europa League"), ("ECL", "Conference League"), ("PL", "Premier League"),
         ("SA", "Serie A"), ("SB", "Serie B"), ("PD", "LaLiga"), ("FL1", "Ligue 1")]
@@ -101,6 +104,7 @@ enum FB {
         case "ATP": return Color(rgb: 0x1d4f91)
         case "WTA": return Color(rgb: 0x6a1b9a)
         case "WWE": return Color(rgb: 0x333333)
+        case "PDC": return Color(rgb: 0x0a7d3b)
         default: return Color(rgb: 0x4a4a52)
         }
     }
@@ -369,7 +373,7 @@ struct FootballScreen: View {
 
     private func row(_ m: FMatch) -> some View {
         let chs = found[m.id] ?? []
-        let time = hhmm.string(from: m.date)
+        let time = m.nt ? "offen" : hhmm.string(from: m.date)
         return Button { open(m) } label: {
             HStack(spacing: 18) {
                 Text(time).font(.system(size: 26, weight: .bold).monospacedDigit()).frame(width: 90, alignment: .leading)

@@ -1,0 +1,54 @@
+{
+  "id": "support-nachricht-beim-schauen",
+  "title": "Nachricht vom Support – direkt im Bild",
+  "version": "1.0.443",
+  "hook": {
+    "h": "Spiel läuft –<br>und der Support meldet sich?",
+    "s": "Du verpasst nichts mehr.",
+    "art": {
+      "type": "tv",
+      "screen": "pitch",
+      "badge": "Sport Arena 1"
+    }
+  },
+  "scenes": [
+    {
+      "h": "Die Nachricht<br>kommt ins Bild.",
+      "s": "Groß oben eingeblendet – das Spiel läuft einfach weiter.",
+      "art": {
+        "type": "tv",
+        "screen": "pitch",
+        "toast": "💬 Sport Arena 1 hat gerade eine Störung – nimm solange Sport Arena 2",
+        "toastAt": 0.6
+      }
+    },
+    {
+      "h": "Nach ein paar<br>Sekunden weg.",
+      "s": "Ganz von selbst. Kein Knopf, kein Fenster.",
+      "art": {
+        "type": "tv",
+        "screen": "pitch",
+        "badge": "Sport Arena 2"
+      }
+    },
+    {
+      "h": "Antworten?<br>Wenn du fertig bist.",
+      "s": "Nach dem Schauen öffnet sich der Chat mit „Antworten“.",
+      "art": {
+        "type": "phone",
+        "title": "Support-Chat",
+        "rows": [
+          ["Support: Sport Arena 1 hat gerade eine Störung", "20:31"],
+          ["Du: Danke, läuft auf Arena 2!", "21:20"]
+        ]
+      }
+    }
+  ],
+  "end": {
+    "h": "Kein Hinweis<br>geht mehr verloren.",
+    "s": "Support-Nachrichten jetzt direkt im Bild – in ImperumTV."
+  },
+  "caption": "Der Support schreibt dir, während du schaust? Die Nachricht erscheint direkt im Bild – das Spiel läuft weiter 💬⚽",
+  "hashtags": "#firetvstick #androidtv #smarttv #techtipps #support #fussball #fyp",
+  "music": "celtic"
+}
