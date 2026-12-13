@@ -34,6 +34,11 @@ final class RemoteHelp: ObservableObject {
     private var ids: (mac: String, key: String) { DeviceIdentity.load() }
     private var justRan = false
     private var lastCmdAt = Date.distantPast
+    /// Befehl kam über die Live-Verbindung: Warteschleife sofort beenden und das neue Bild schicken
+    private var wake = false
+    private var ws: URLSessionWebSocketTask?
+    private var wsBeat: Task<Void, Never>?
+    private var wsRef = 1
 
     private func json(_ d: Data?) -> [String: Any]? {
         guard let d = d else { return nil }
@@ -68,6 +73,7 @@ final class RemoteHelp: ObservableObject {
     func stop(tell: Bool) {
         on = false; viewer = false
         task?.cancel(); task = nil
+        closeLive()
         UserDefaults.standard.removeObject(forKey: "tv.help")
         if tell {
             let i = ids
@@ -82,6 +88,7 @@ final class RemoteHelp: ObservableObject {
                 Task { @MainActor in RemoteHelp.shared.lastFocusMove = Date() }
             }
         }
+        listen()
         task = Task { [weak self] in
             var fails = 0
             while !Task.isCancelled {
@@ -92,7 +99,16 @@ final class RemoteHelp: ObservableObject {
                 // Schneller: Support schaut zu → alle 0,5 s; gerade Befehl ausgeführt → gleich das neue Bild schicken
                 let wait: UInt64 = self.justRan ? 300_000_000 : self.viewer ? 500_000_000 : 1_500_000_000
                 self.justRan = false
-                try? await Task.sleep(nanoseconds: wait)
+                // In kleinen Schritten warten: kommt eine Taste über die Live-Verbindung, sofort weiter
+                var slept: UInt64 = 0
+                while slept < wait && !self.wake && !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                    slept += 50_000_000
+                }
+                if self.wake {
+                    self.wake = false
+                    try? await Task.sleep(nanoseconds: 220_000_000)    // Fokus-Animation abwarten, dann das neue Bild
+                }
             }
         }
     }
@@ -145,6 +161,117 @@ final class RemoteHelp: ObservableObject {
         return s
     }
 
+    // MARK: Live-Verbindung (Supabase Realtime): Tasten vom Support kommen sofort, nicht erst beim nächsten Nachfragen
+
+    private func listen() {
+        guard ws == nil, on else { return }
+        var base = RemoteConfig.supabaseURL
+        while base.hasSuffix("/") { base.removeLast() }
+        base = base.replacingOccurrences(of: "https://", with: "wss://").replacingOccurrences(of: "http://", with: "ws://")
+        guard let key = RemoteConfig.supabaseKey.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: base + "/realtime/v1/websocket?apikey=" + key + "&vsn=1.0.0") else { return }
+        let i = ids
+        let mac = String(i.mac.lowercased().filter { "0123456789abcdef".contains($0) })
+        let topic = "realtime:imp-" + mac + "-" + i.key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = URLSession.shared.webSocketTask(with: url)
+        ws = t
+        t.resume()
+        wsSend(t, ["topic": topic, "event": "phx_join",
+                   "payload": ["config": ["broadcast": ["self": false], "private": false]]])
+        wsBeat?.cancel()
+        wsBeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 25_000_000_000)
+                guard let self = self, self.ws === t else { return }
+                self.wsSend(t, ["topic": "phoenix", "event": "heartbeat", "payload": [String: Any]()])
+            }
+        }
+        receive(t, topic: topic)
+    }
+
+    private func wsSend(_ t: URLSessionWebSocketTask, _ o: [String: Any]) {
+        var m = o
+        m["ref"] = String(wsRef)
+        wsRef += 1
+        guard let d = try? JSONSerialization.data(withJSONObject: m), let s = String(data: d, encoding: .utf8) else { return }
+        t.send(.string(s)) { _ in }
+    }
+
+    private func receive(_ t: URLSessionWebSocketTask, topic: String) {
+        t.receive { [weak self] result in
+            Task { @MainActor in
+                guard let self = self, self.ws === t else { return }
+                switch result {
+                case .failure:
+                    self.closeLive()
+                    guard self.on else { return }
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)    // kurz warten, dann neu verbinden
+                    if self.on { self.listen() }
+                case .success(let msg):
+                    var text: String?
+                    switch msg {
+                    case .string(let s): text = s
+                    case .data(let d): text = String(data: d, encoding: .utf8)
+                    @unknown default: text = nil
+                    }
+                    if let o = self.json(text?.data(using: .utf8)), (o["topic"] as? String) == topic,
+                       (o["event"] as? String) == "broadcast", let p = o["payload"] as? [String: Any],
+                       (p["event"] as? String) == "help", let q = p["payload"] as? [String: Any] {
+                        self.pushed(q)
+                    }
+                    self.receive(t, topic: topic)
+                }
+            }
+        }
+    }
+
+    private func closeLive() {
+        wsBeat?.cancel(); wsBeat = nil
+        ws?.cancel(with: .goingAway, reason: nil)
+        ws = nil
+    }
+
+    /// Taste vom Support über die Live-Verbindung: sofort ausführen und gleich das neue Bild schicken
+    private func pushed(_ q: [String: Any]) {
+        guard on else { return }
+        let n = (q["n"] as? NSNumber)?.intValue ?? 0
+        guard n > ack else { return }
+        ack = n
+        lastCmdAt = Date()
+        viewer = true
+        run(q["c"] as? String ?? "")
+        lastSent = nil; lastSentAt = .distantPast
+        justRan = true
+        wake = true
+    }
+
+    /// Sender nach Namen suchen und abspielen (Eingabe „Sender starten“ im Admin)
+    private func playName(_ q: String) {
+        guard let st = store, let e = engine, let nav = nav else { return }
+        func fold(_ s: String) -> String {
+            String(s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased().filter { $0.isLetter || $0.isNumber })
+        }
+        let nq = fold(q)
+        guard !nq.isEmpty else { return }
+        var hits: [(item: TVItem, rank: Int)] = []
+        for c in st.live {
+            let n = fold(c.name)
+            guard n.contains(nq) else { continue }
+            hits.append((item: c, rank: n == nq ? 0 : n.hasPrefix(nq) ? 1 : 2))
+        }
+        hits.sort { $0.rank != $1.rank ? $0.rank < $1.rank : $0.item.name.count < $1.item.name.count }
+        let list = hits.prefix(40).map { $0.item }
+        guard let first = list.first, let u = st.url(first, .live) else {
+            message = "Kein Sender gefunden: „\(q)“"
+            return
+        }
+        nav.reset(.home)
+        e.items = Array(list)
+        e.index = 0
+        e.play(u, item: first, kind: .live)
+        nav.push(.player)
+    }
+
     /// Befehl vom Support ausführen
     private func run(_ c: String) {
         guard let nav = nav else { return }
@@ -174,7 +301,18 @@ final class RemoteHelp: ObservableObject {
         case "click:@cache": store?.clearCache()
         case "key:up", "key:down", "key:left", "key:right": FocusMover.move(String(c.dropFirst(4)))
         case "key:ok": FocusMover.activate()
-        default: break
+        // Schnell-Knöpfe aus dem Admin (dieselben wie bei Android)
+        case "go:home": engine?.stop(); nav.reset(.home)
+        case "go:live": nav.reset(.home); nav.push(.live)
+        case "go:movies": engine?.stop(); nav.reset(.home); nav.push(.movies)
+        case "go:series": engine?.stop(); nav.reset(.home); nav.push(.series)
+        case "go:settings": engine?.stop(); nav.reset(.home); nav.push(.settings)
+        case "go:sport": engine?.stop(); nav.reset(.home); nav.push(.football)
+        case "go:multiview": engine?.stop(); nav.reset(.home)          // gibt es auf Apple TV nicht
+        case "do:reload": engine?.stop(); nav.reset(.home); if let st = store { Task { await st.reload() } }
+        case "do:clearcache": store?.clearCache()
+        default:
+            if c.hasPrefix("play:") { playName(String(c.dropFirst(5))) }
         }
     }
 }
