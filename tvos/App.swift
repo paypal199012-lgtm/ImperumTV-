@@ -44,6 +44,10 @@ struct RootView: View {
     @EnvironmentObject var engine: PlayerEngine
     @EnvironmentObject var resume: ResumeBook
     @AppStorage("tv.theme") private var theme = "gold"
+    // Eigene Farbe: ändert sich ein Regler, färbt sich die ganze App sofort um
+    @AppStorage("tv.themeH") private var themeH = 40.0
+    @AppStorage("tv.themeS") private var themeS = 1.0
+    @AppStorage("tv.themeL") private var themeL = 1.0
     @State private var started = false
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var help = RemoteHelp.shared

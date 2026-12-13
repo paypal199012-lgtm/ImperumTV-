@@ -15,23 +15,44 @@ struct ThemeDef {
 }
 
 enum Theme {
+    // Alle Farben so gedämpft wie Gold (edel, nicht grell) – wie auf Android. Frühere grelle Farben → passende neue (alias).
     static let all: [ThemeDef] = [
         ThemeDef(id: "gold", name: "Gold", hue: nil, sat: 1, light: 1, logoHue: 0, logoSat: 1, gray: false),
-        ThemeDef(id: "blau", name: "Blau", hue: 212, sat: 1.0, light: 1, logoHue: 175, logoSat: 1.2, gray: false),
+        ThemeDef(id: "rose", name: "Roségold", hue: 12, sat: 0.62, light: 1.0, logoHue: -24, logoSat: 0.8, gray: false),
         ThemeDef(id: "silber", name: "Silber", hue: 0, sat: 0, light: 1.06, logoHue: 0, logoSat: 0, gray: true),
-        ThemeDef(id: "smaragd", name: "Smaragd", hue: 150, sat: 0.95, light: 1, logoHue: 95, logoSat: 1.1, gray: false),
-        ThemeDef(id: "pink", name: "Pink", hue: 322, sat: 1.15, light: 1, logoHue: -95, logoSat: 1.6, gray: false),
-        ThemeDef(id: "violett", name: "Violett", hue: 268, sat: 0.95, light: 1, logoHue: 225, logoSat: 1.2, gray: false),
-        ThemeDef(id: "tuerkis", name: "Türkis", hue: 178, sat: 1.0, light: 1, logoHue: 135, logoSat: 1.3, gray: false),
-        ThemeDef(id: "kobalt", name: "Kobalt", hue: 230, sat: 1.35, light: 1, logoHue: 195, logoSat: 1.8, gray: false),
-        ThemeDef(id: "neongruen", name: "Neongrün", hue: 118, sat: 1.45, light: 1, logoHue: 80, logoSat: 2.0, gray: false)
+        ThemeDef(id: "blau", name: "Saphir", hue: 214, sat: 0.5, light: 0.98, logoHue: 175, logoSat: 0.6, gray: false),
+        ThemeDef(id: "smaragd", name: "Smaragd", hue: 155, sat: 0.48, light: 0.95, logoHue: 100, logoSat: 0.6, gray: false),
+        ThemeDef(id: "rot", name: "Rubin", hue: 352, sat: 0.62, light: 0.9, logoHue: -40, logoSat: 0.85, gray: false),
+        ThemeDef(id: "violett", name: "Amethyst", hue: 272, sat: 0.42, light: 1.0, logoHue: 225, logoSat: 0.55, gray: false),
+        ThemeDef(id: "tuerkis", name: "Petrol", hue: 188, sat: 0.45, light: 0.95, logoHue: 140, logoSat: 0.55, gray: false)
     ]
+    static let alias = ["pink": "rose", "kobalt": "blau", "neongruen": "tuerkis"]
+    /// Reihenfolge beim Durchschalten in den Einstellungen (am Ende „Eigene Farbe“)
+    static var ids: [String] { all.map(\.id) + ["custom"] }
+
+    /// Eigene Farbe: Farbton (0–350°), Kräftigkeit (0–2), Helligkeit (0,6–1,4)
+    static var custom: (h: Double, s: Double, l: Double) {
+        let d = UserDefaults.standard
+        let h = d.object(forKey: "tv.themeH") as? Double ?? 40
+        let s = d.object(forKey: "tv.themeS") as? Double ?? 1
+        let l = d.object(forKey: "tv.themeL") as? Double ?? 1
+        return (min(359, max(0, h)), min(2, max(0, s)), min(1.4, max(0.6, l)))
+    }
 
     static var currentId: String {
-        get { UserDefaults.standard.string(forKey: "tv.theme") ?? "gold" }
+        get {
+            let t = UserDefaults.standard.string(forKey: "tv.theme") ?? "gold"
+            return alias[t] ?? t
+        }
         set { UserDefaults.standard.set(newValue, forKey: "tv.theme") }
     }
-    static var current: ThemeDef { all.first { $0.id == currentId } ?? all[0] }
+    static var current: ThemeDef {
+        if currentId == "custom" {
+            let c = custom
+            return ThemeDef(id: "custom", name: "Eigene Farbe", hue: c.h, sat: c.s, light: c.l, logoHue: c.h - 40, logoSat: c.s, gray: c.s < 0.05)
+        }
+        return all.first { $0.id == currentId } ?? all[0]
+    }
 
     /// Goldton in das Farbthema umrechnen (Helligkeit bleibt, Farbton wechselt)
     static func color(_ rgb: UInt32, _ opacity: Double = 1) -> Color {
@@ -176,6 +197,9 @@ struct SettingsScreen: View {
     @ObservedObject private var backup = Backup.shared
     @EnvironmentObject var resume: ResumeBook
     @AppStorage("tv.theme") private var theme = "gold"
+    @AppStorage("tv.themeH") private var themeH = 40.0
+    @AppStorage("tv.themeS") private var themeS = 1.0
+    @AppStorage("tv.themeL") private var themeL = 1.0
     @AppStorage("tv.clock") private var clock = "sec"
     @AppStorage("tv.autonext") private var autoNext = true
     @AppStorage("tv.intro") private var introBtn = true
@@ -237,10 +261,22 @@ struct SettingsScreen: View {
                         show(genres.on ? "Die App holt im Hintergrund die Genres aller Filme (eine Abfrage pro Sekunde)" : "Genres sammeln: aus")
                     }
                     row("tv", "Farbthema", Theme.current.name) {
-                        let ids = Theme.all.map(\.id)
-                        let i = ids.firstIndex(of: theme) ?? 0
+                        let ids = Theme.ids
+                        let i = ids.firstIndex(of: Theme.currentId) ?? 0
                         Theme.currentId = ids[(i + 1) % ids.count]
                         theme = Theme.currentId
+                    }
+                    if theme == "custom" {
+                        // Eigene Farbe: jedes OK ein Schritt weiter (am Ende wieder von vorn) – die App färbt sich sofort um
+                        row("tv", "Farbton", "\(Int(themeH))°") { themeH = themeH >= 340 ? 0 : themeH + 20 }
+                        row("tv", "Kräftigkeit", "\(Int((themeS * 100).rounded())) %") {
+                            let st: [Double] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
+                            themeS = st.first { $0 > themeS + 0.01 } ?? st[0]
+                        }
+                        row("tv", "Helligkeit", "\(Int((themeL * 100).rounded())) %") {
+                            let st: [Double] = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3]
+                            themeL = st.first { $0 > themeL + 0.01 } ?? st[0]
+                        }
                     }
                     row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") {
                         clock = clock == "sec" ? "min" : clock == "min" ? "off" : "sec"
