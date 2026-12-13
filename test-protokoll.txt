@@ -1,0 +1,22 @@
+2026-12-13T16:05:43.674Z UI: [selftest] Brücke: da · Version 123 · Windows-PC · Windows 11
+2026-12-13T16:05:45.676Z UI: [selftest] Vorschau rechts oben …
+2026-12-13T16:05:45.679Z mpv: buffer true
+2026-12-13T16:05:45.681Z UI: [selftest] Ereignis: buffer true
+2026-12-13T16:05:46.203Z mpv: buffer false
+2026-12-13T16:05:46.203Z mpv: ready
+2026-12-13T16:05:46.204Z mpv: frame
+2026-12-13T16:05:46.204Z UI: [selftest] Ereignis: buffer false
+2026-12-13T16:05:46.205Z UI: [selftest] Ereignis: ready
+2026-12-13T16:05:46.205Z UI: [selftest] Ereignis: frame
+2026-12-13T16:05:46.382Z UI: [selftest] time 0.0
+2026-12-13T16:05:51.387Z UI: [selftest] time 5.1
+2026-12-13T16:05:56.389Z UI: [selftest] time 10.1
+2026-12-13T16:05:58.675Z UI: [selftest] isPlaying=true pos=12.2 Ton=[{"i":0,"id":5,"name":"Spur 1","detail":"AAC · Stereo","selected":false}]
+2026-12-13T16:06:01.391Z UI: [selftest] time 15.2
+2026-12-13T16:06:06.395Z UI: [selftest] time 20.1
+2026-12-13T16:06:09.675Z UI: [selftest] Vollbild …
+2026-12-13T16:06:11.399Z UI: [selftest] time 25.2
+2026-12-13T16:06:16.403Z UI: [selftest] time 30.2
+2026-12-13T16:06:21.405Z UI: [selftest] time 35.1
+2026-12-13T16:06:21.676Z UI: [selftest] Pause …
+2026-12-13T16:06:27.677Z UI: [selftest] Stopp, echte Oberfläche laden
