@@ -265,17 +265,20 @@ struct SettingsScreen: View {
                         let i = ids.firstIndex(of: Theme.currentId) ?? 0
                         Theme.currentId = ids[(i + 1) % ids.count]
                         theme = Theme.currentId
+                        resume.lookChanged()
                     }
                     if theme == "custom" {
                         // Eigene Farbe: jedes OK ein Schritt weiter (am Ende wieder von vorn) – die App färbt sich sofort um
-                        row("tv", "Farbton", "\(Int(themeH))°") { themeH = themeH >= 340 ? 0 : themeH + 20 }
+                        row("tv", "Farbton", "\(Int(themeH))°") { themeH = themeH >= 340 ? 0 : themeH + 20; resume.lookChanged() }
                         row("tv", "Kräftigkeit", "\(Int((themeS * 100).rounded())) %") {
                             let st: [Double] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
                             themeS = st.first { $0 > themeS + 0.01 } ?? st[0]
+                            resume.lookChanged()
                         }
                         row("tv", "Helligkeit", "\(Int((themeL * 100).rounded())) %") {
                             let st: [Double] = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3]
                             themeL = st.first { $0 > themeL + 0.01 } ?? st[0]
+                            resume.lookChanged()
                         }
                     }
                     row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") {
