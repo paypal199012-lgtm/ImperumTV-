@@ -828,7 +828,7 @@ struct PlayerScreen: View {
         let warn = claim > 0 && VideoRes.cls(r.w, r.h) < claim
         return HStack(spacing: 8) {
             Text(warn ? "Echt: " + VideoRes.text(r) : VideoRes.text(r)).font(UI.font(22, .heavy))
-            if warn { Text(claim >= 2160 ? "(kein 4K)" : "(kein Full HD)").font(UI.font(18, .semibold)).opacity(0.85) }
+            if warn { Text(claim >= 4320 ? "(kein 8K)" : claim >= 2160 ? "(kein 4K)" : "(kein Full HD)").font(UI.font(18, .semibold)).opacity(0.85) }
         }
         .foregroundColor(warn ? Color(rgb: 0xff9a76) : UI.gold)
         .padding(.horizontal, 14).padding(.vertical, 4)
@@ -1215,6 +1215,7 @@ enum VideoRes {
     /// Was der Name verspricht: 2160 bei 4K/UHD, 1080 bei FHD/1080 – sonst 0
     static func claim(_ name: String) -> Int {
         func has(_ p: String) -> Bool { name.range(of: "(^|[^a-z0-9])(" + p + ")([^a-z0-9]|$)", options: [.regularExpression, .caseInsensitive]) != nil }
+        if has("8k|4320p?") { return 4320 }
         if has("4k|uhd|2160p?") { return 2160 }
         if has("fhd|1080[pi]?") { return 1080 }
         return 0
