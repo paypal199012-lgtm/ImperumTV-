@@ -40,6 +40,7 @@ jobs:
       APP_VERSION: '1.20'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Neue Farbthemen: Roségold, Saphir, Smaragd, Rubin, Amethyst und Petrol – edel und gedämpft. Oder stell dir unter „Eigene Farbe“ Farbton, Kräftigkeit und Helligkeit selbst ein.
+        • Gleiche Farben auf allen Geräten: Wählst du auf dem iPad eine Farbe, übernehmen iPhone, Apple TV und Fire TV mit derselben Wiedergabeliste sie automatisch.
         • Sport: „Jetzt live · alle“ zeigt alle laufenden Spiele aller Sportarten auf einen Blick, die Sport-Kachel zeigt, wie viele gerade live sind.
         • Neuer Knopf „Hilfe“ auf der Startseite: Fernhilfe, Support-Chat und Verbindungstest an einer Stelle.
         • Im Player siehst du jetzt die echte Auflösung, z. B. „1080p · 50 fps“ – verspricht der Sendername mehr (z. B. 4K), steht es dabei.
