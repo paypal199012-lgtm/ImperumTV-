@@ -37,11 +37,9 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.19'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.20'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Sport: Neu ist Darts – alle Spieltage der Darts-WM mit Runde und Anzahl der Spiele. Sender, die genau diesen Tag zeigen, stehen ganz oben.
-        • Serien: „Nächste Folge“ hat jetzt Abstand zu „10 s vor“ und braucht mitten in der Folge einen zweiten Druck – so springst du beim Vorspulen nicht mehr aus Versehen weiter.
-        • Neue Einstellung „Knöpfe im Player“: Normal, Groß oder Sehr groß – größere Knöpfe sind leichter zu treffen.
+        • Fernhilfe deutlich schneller: Hilft dir der Support, kommen seine Eingaben sofort an und er sieht deinen Bildschirm schneller.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
