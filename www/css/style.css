@@ -2354,3 +2354,12 @@ body.lite .tile-live { box-shadow: none !important; }
 .fb-mid { white-space: nowrap; }
 .fb-mid.sc.long { font-size: 24px; }
 .fb-chip.fb-all + .fb-head { margin-top: 8px; }
+
+/* Player: echte Auflösung neben dem Namen (gold) – orange, wenn der Name mehr verspricht */
+.pb-res { display: inline-flex; align-items: center; gap: 8px; margin-left: 18px; padding: 3px 14px; border-radius: 999px; font-size: 22px; font-weight: 800; vertical-align: middle; white-space: nowrap; background: rgba(226,194,122,.18); color: #f4dc9e; border: 1px solid rgba(226,194,122,.45); }
+.pb-res.warn { background: rgba(255,110,70,.16); color: #ff9a76; border-color: rgba(255,120,80,.55); }
+.pb-res small { font-size: 18px; font-weight: 600; opacity: .85; }
+
+/* Fenster: Knopf in eigener Zeile (z. B. „Eigene Farbe …“, „Abbrechen“) */
+.modal-buttons .button.own-line { display: table; margin-top: 10px; }
+.fb-lg.lg-UFC { background: #c8102e; } .fb-lg.lg-PDC { background: #0a7d3b; }
