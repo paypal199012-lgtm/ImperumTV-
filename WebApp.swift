@@ -432,6 +432,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             codecCaps: function () { return S.caps || ''; },
             tzMinutes: function () { return S.tz; },
             netInfo: function () { return '{"kbps":' + (S.kbps || 0) + '}'; },
+            videoInfo: function () { return S.vh > 0 && S.vw > 0 ? JSON.stringify({ w: S.vw, h: S.vh, fps: S.fps || 0 }) : ''; },
             getBuffer: function () { return S.buffer; },
             setBuffer: function (m) { S.buffer = m; post('setBuffer', [m]); },
             hasVlc: function () { return true; },
@@ -954,7 +955,21 @@ final class NativePlayer {
                 if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = Int(e.observedBitrate / 1000) }
             }
         }
-        var out: [String: Any] = ["playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
+        // Echte Bildgröße für das Schild im Player („1080p · 50 fps“)
+        var vw = 0, vh = 0, fps = 0
+        if active {
+            if useVLC {
+                if vlc.hasVideoOut { let vs = vlc.videoSize; vw = Int(vs.width); vh = Int(vs.height) }
+            } else if let it = av.currentItem {
+                let ps = it.presentationSize
+                if ps.width.isFinite, ps.height.isFinite { vw = Int(ps.width); vh = Int(ps.height) }
+                if let tr = it.tracks.first(where: { $0.assetTrack?.mediaType == .video }), let at = tr.assetTrack {
+                    let f = at.nominalFrameRate
+                    if f.isFinite, f > 1 { fps = Int(f.rounded()) }
+                }
+            }
+        }
+        var out: [String: Any] = ["vw": vw, "vh": vh, "fps": fps, "playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
         // TEST Sync-Messung: Zeitmarke des gezeigten Bildes ≈ erste PCR + VLC-Zeit
         if SyncTap.enabled {

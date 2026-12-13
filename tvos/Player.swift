@@ -86,6 +86,23 @@ final class PlayerEngine: ObservableObject {
     private var diagSent: Set<String> = []
     private var lastAVError: String?
 
+    /// Echte Bildgröße des laufenden Videos (Schild in der Leiste, z. B. „1080p · 50 fps“) – nil, solange unbekannt
+    func videoRes() -> (w: Int, h: Int, fps: Int)? {
+        if usingVLC {
+            guard vlc.hasVideoOut else { return nil }
+            let s = vlc.videoSize
+            guard s.width > 0, s.height > 0 else { return nil }
+            return (Int(s.width), Int(s.height), 0)
+        }
+        guard let it = player.currentItem else { return nil }
+        let s = it.presentationSize
+        guard s.width.isFinite, s.height.isFinite, s.width > 0, s.height > 0 else { return nil }
+        var fps = 0
+        if let at = it.tracks.first(where: { $0.assetTrack?.mediaType == .video })?.assetTrack,
+           at.nominalFrameRate.isFinite, at.nominalFrameRate > 1 { fps = Int(at.nominalFrameRate.rounded()) }
+        return (Int(s.width), Int(s.height), fps)
+    }
+
     /// Formate, die der Apple-Player nicht kann
     static let vlcExt: Set<String> = ["mkv", "avi", "wmv", "flv", "ts", "divx", "webm", "mpg", "mpeg", "vob", "m2ts", "3gp"]
 
@@ -805,6 +822,21 @@ struct PlayerScreen: View {
         }
     }
 
+    /// Schild mit der echten Auflösung: gold – orange, wenn der Name mehr verspricht (z. B. „4K“, es kommt aber 1080p)
+    private func resBadge(_ r: (w: Int, h: Int, fps: Int)) -> some View {
+        let claim = VideoRes.claim(engine.title)
+        let warn = claim > 0 && VideoRes.cls(r.w, r.h) < claim
+        return HStack(spacing: 8) {
+            Text(warn ? "Echt: " + VideoRes.text(r) : VideoRes.text(r)).font(UI.font(22, .heavy))
+            if warn { Text(claim >= 2160 ? "(kein 4K)" : "(kein Full HD)").font(UI.font(18, .semibold)).opacity(0.85) }
+        }
+        .foregroundColor(warn ? Color(rgb: 0xff9a76) : UI.gold)
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .background(Capsule().fill(warn ? Color(rgb: 0xff6e46, opacity: 0.16) : UI.tan(0.18)))
+        .overlay(Capsule().stroke(warn ? Color(rgb: 0xff7850, opacity: 0.55) : UI.tan(0.45), lineWidth: 1))
+        .fixedSize()
+    }
+
     private var bar: some View {
         HStack(spacing: 22) {
             ArtView(art: engine.art, poster: engine.kind != .live)
@@ -812,7 +844,10 @@ struct PlayerScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.15), lineWidth: 1))
             VStack(alignment: .leading, spacing: 10) {
-                Text(engine.title).font(UI.font(30, .bold)).lineLimit(1)
+                HStack(spacing: 18) {
+                    Text(engine.title).font(UI.font(30, .bold)).lineLimit(1)
+                    if let r = engine.videoRes() { resBadge(r) }
+                }
                 if engine.kind == .live {
                     Text(epgNow.map { "Jetzt: \($0.title) · \($0.timeRange)" } ?? "Live")
                         .font(UI.font(23)).foregroundColor(UI.gold).lineLimit(1)
@@ -1160,4 +1195,28 @@ struct PlayerScreen: View {
 /// Knopf ohne sichtbaren Fokus (ganzer Bildschirm im Vollbild)
 struct PlainPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+
+/// Auflösungs-Klassen wie auf Android: Kinoformat 1920×800 zählt als 1080p
+enum VideoRes {
+    static func cls(_ w: Int, _ h: Int) -> Int {
+        if w >= 3200 || h >= 2000 { return 2160 }
+        if w >= 2400 || h >= 1400 { return 1440 }
+        if w >= 1800 || h >= 1000 { return 1080 }
+        if w >= 1200 || h >= 700 { return 720 }
+        return h
+    }
+    static func text(_ r: (w: Int, h: Int, fps: Int)) -> String {
+        let c = cls(r.w, r.h)
+        let t = c == 2160 ? "4K" : "\(c)p"
+        return r.fps > 1 ? "\(t) · \(r.fps) fps" : t
+    }
+    /// Was der Name verspricht: 2160 bei 4K/UHD, 1080 bei FHD/1080 – sonst 0
+    static func claim(_ name: String) -> Int {
+        func has(_ p: String) -> Bool { name.range(of: "(^|[^a-z0-9])(" + p + ")([^a-z0-9]|$)", options: [.regularExpression, .caseInsensitive]) != nil }
+        if has("4k|uhd|2160p?") { return 2160 }
+        if has("fhd|1080[pi]?") { return 1080 }
+        return 0
+    }
 }
