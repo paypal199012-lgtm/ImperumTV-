@@ -40,6 +40,7 @@ jobs:
       TV_VERSION: '1.12'
       WHATS_NEW: |
         • Neue Farbthemen: Roségold, Saphir, Smaragd, Rubin, Amethyst und Petrol – edel und gedämpft. Oder stell dir unter „Eigene Farbe“ Farbton, Kräftigkeit und Helligkeit selbst ein.
+        • Im Player siehst du jetzt die echte Auflösung, z. B. „1080p · 50 fps“ – verspricht der Sendername mehr (z. B. 4K), steht es dabei.
         • Fernhilfe deutlich schneller: Hilft dir der Support, kommen seine Eingaben sofort an und er sieht deinen Bildschirm schneller.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
