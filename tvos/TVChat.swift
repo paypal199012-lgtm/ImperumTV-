@@ -30,6 +30,8 @@ final class SupportChat: ObservableObject {
     @Published var unread = 0
     @Published var banner: String?
     @Published var sending = false
+    /// Höchste schon bewertete Support-Antwort (👍/👎)
+    @Published var rated = UserDefaults.standard.integer(forKey: "tv.chatRated")
     /// Chat-Bildschirm offen: schneller nachsehen, keinen Hinweis zeigen
     var open = false
     private var loop: Task<Void, Never>?
@@ -71,9 +73,17 @@ final class SupportChat: ObservableObject {
         if all.count > 80 { all = Array(all.suffix(80)) }
         if all != msgs { msgs = all }
         unread = (o["unread"] as? NSNumber)?.intValue ?? 0
+        if let r = (o["rated"] as? NSNumber)?.intValue, r > rated { rated = r; UserDefaults.standard.set(r, forKey: "tv.chatRated") }
         let fromSupport = added.filter { $0.fromSupport && !$0.read }
         if !fromSupport.isEmpty { fastUntil = Date().addingTimeInterval(300) }
         if !fromSupport.isEmpty && !open && !markRead { show("💬 Neue Nachricht vom Support – unter Einstellungen → Support-Chat") }
+    }
+
+    /// Kunde bewertet die letzte Support-Antwort
+    func rate(_ id: Int, good: Bool) {
+        rated = max(rated, id)
+        UserDefaults.standard.set(rated, forKey: "tv.chatRated")
+        Task { _ = try? await RemoteAPI.rpc("device_chat_rate", ["p_mac": ids.mac, "p_key": ids.key, "p_msg": id, "p_good": good]) }
     }
 
     func send(_ text: String) async -> String? {
@@ -121,6 +131,7 @@ struct ChatScreen: View {
     @ObservedObject private var chat = SupportChat.shared
     @State private var text = ""
     @State private var note: String?
+    @State private var thanks: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -136,6 +147,11 @@ struct ChatScreen: View {
                                 .font(UI.font(28)).foregroundColor(UI.muted).padding(40)
                         }
                         ForEach(chat.msgs) { m in bubble(m).id(m.id) }
+                        if let last = chat.msgs.last, last.fromSupport, last.id > chat.rated {
+                            rateRow(last.id).id(-1)
+                        } else if let t = thanks {
+                            Text(t).font(UI.font(26, .semibold)).foregroundColor(UI.gold).padding(.horizontal, 24).padding(.vertical, 12)
+                        }
                     }
                     .padding(.vertical, 20).padding(.horizontal, 30)
                 }
@@ -166,6 +182,27 @@ struct ChatScreen: View {
         .frame(width: 1920, height: 1080)
         .onAppear { chat.open = true; chat.banner = nil; Task { await chat.poll(markRead: true) } }
         .onDisappear { chat.open = false }
+    }
+
+    /// „War die Hilfe gut?“ mit 👍/👎 unter der letzten Support-Antwort
+    private func rateRow(_ id: Int) -> some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("War die Hilfe gut?").font(UI.font(27, .bold)).foregroundColor(UI.text)
+                Text("Deine Antwort sieht nur der Support.").font(UI.font(20)).foregroundColor(UI.muted)
+            }
+            Spacer()
+            Button { chat.rate(id, good: true); thanks = "Danke für deine Rückmeldung! 👍" } label: {
+                Text("👍 Ja").font(UI.font(26, .bold)).padding(.horizontal, 34).frame(height: 66)
+            }.buttonStyle(GoldStyle(normal: UI.tan(0.22)))
+            Button { chat.rate(id, good: false); thanks = "Danke! Schreib uns gern, was noch nicht passt." } label: {
+                Text("👎 Nein").font(UI.font(26, .bold)).padding(.horizontal, 34).frame(height: 66)
+            }.buttonStyle(GoldStyle(normal: .white.opacity(0.08)))
+        }
+        .padding(.horizontal, 26).padding(.vertical, 16)
+        .frame(maxWidth: 1400)
+        .background(RoundedRectangle(cornerRadius: 18).fill(UI.tan(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(UI.tan(0.3), lineWidth: 1))
     }
 
     private func bubble(_ m: ChatMsg) -> some View {
