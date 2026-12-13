@@ -261,7 +261,40 @@ extension ResumeBook {
             for k in l.prefix(400) { out[k] = ms(del[k] ?? 0) }
             return out
         }
-        return ["res": mres, "rdel": keep(rd, mres), "seen": mseen, "sdel": keep(sd, mseen)]
+        var out: [String: Any] = ["res": mres, "rdel": keep(rd, mres), "seen": mseen, "sdel": keep(sd, mseen)]
+        // Farben: die zuletzt gewählte gewinnt (wie StateSync.merge in app.js)
+        var lk: [String: Any]? = nil
+        for o in [L["look"], R["look"]] {
+            guard let x = o as? [String: Any], let t = x["t"] as? String, num(x["at"]) > 0 else { continue }
+            let tn = Theme.alias[t] ?? t
+            guard tn == "custom" || Theme.all.contains(where: { $0.id == tn }) else { continue }
+            if lk == nil || num(x["at"]) > num(lk?["at"]) { lk = x }
+        }
+        if let x = lk, let t0 = x["t"] as? String {
+            let t = Theme.alias[t0] ?? t0
+            var c: Any = NSNull()
+            if t == "custom", let cc = x["c"] as? [String: Any] {
+                c = ["h": num(cc["h"]), "s": cc["s"] == nil ? 1 : num(cc["s"]), "l": cc["l"] == nil ? 1 : num(cc["l"])]
+            }
+            out["look"] = ["t": t, "c": c, "at": ms(num(x["at"]))]
+        }
+        return out
+    }
+
+    /// Farben wurden hier gewählt: merken und mit den anderen Geräten desselben Zugangs abgleichen
+    func lookChanged() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: "tv.themeAt")
+        if let s = syncHost?()?.source { markDirty(s) }
+    }
+
+    /// Farben dieses Geräts für den Abgleich (nur, wenn hier schon einmal eine Farbe gewählt wurde)
+    private static func localLook() -> [String: Any]? {
+        let at = UserDefaults.standard.double(forKey: "tv.themeAt")
+        guard at > 0 else { return nil }
+        let t = Theme.currentId
+        var o: [String: Any] = ["t": t, "at": ms(at), "c": NSNull()]
+        if t == "custom" { let c = Theme.custom; o["c"] = ["h": c.h, "s": c.s, "l": c.l] }
+        return o
     }
 
     /// Eigener Stand dieser Liste im Format der anderen Geräte
@@ -306,7 +339,9 @@ extension ResumeBook {
             }
             return out
         }
-        return ["res": res, "rdel": del(rdel, seenKeys: false), "seen": seenOut, "sdel": del(sdel, seenKeys: true)]
+        var out: [String: Any] = ["res": res, "rdel": del(rdel, seenKeys: false), "seen": seenOut, "sdel": del(sdel, seenKeys: true)]
+        if let lk = Self.localLook() { out["look"] = lk }
+        return out
     }
 
     /// Zusammengeführten Stand hier übernehmen
@@ -365,6 +400,16 @@ extension ResumeBook {
             let k = wk.hasPrefix("mv") ? pre + "movie:" + wk.dropFirst(2) : pre + "ep:" + wk
             sdel[k] = Self.num(v)
         }
+        // Farben vom anderen Gerät übernehmen, wenn sie neuer sind als die hier gewählten
+        if let lk = M["look"] as? [String: Any], let t = lk["t"] as? String,
+           Self.num(lk["at"]) > UserDefaults.standard.double(forKey: "tv.themeAt") {
+            let d = UserDefaults.standard
+            if t == "custom", let c = lk["c"] as? [String: Any] {
+                d.set(Self.num(c["h"]), forKey: "tv.themeH"); d.set(Self.num(c["s"]), forKey: "tv.themeS"); d.set(Self.num(c["l"]), forKey: "tv.themeL")
+            }
+            d.set(Self.num(lk["at"]), forKey: "tv.themeAt")
+            if t != Theme.currentId { Theme.currentId = t }
+        }
         persist()
         saveSyncMeta()
     }
@@ -398,7 +443,7 @@ extension ResumeBook {
                 syncRev[src] = rev; syncDirty[src] = nil; saveSyncMeta(); return
             }
         }
-        let empty = ["res", "seen", "rdel", "sdel"].allSatisfy { Self.obj(M, $0).isEmpty }
+        let empty = ["res", "seen", "rdel", "sdel"].allSatisfy { Self.obj(M, $0).isEmpty } && M["look"] == nil
         if empty && rev <= 0 { syncRev[src] = rev; syncDirty[src] = nil; saveSyncMeta(); return }
         guard let w = await rpcJSON("sync_put", ["p_mac": ids.mac, "p_key": ids.key, "p_acc": acc, "p_kind": "state", "p_data": M, "p_rev": rev]) else { return }
         if (w["ok"] as? Bool) == true {
