@@ -23,7 +23,7 @@ class Mpv extends EventEmitter {
     this.reqId = 1;
     this.quitting = false;
     this.reset();
-    this.st = { pause: false, idle: true, pos: 0, dur: 0, tracks: [], vparams: null, kbps: 0 };
+    this.st = { pause: false, idle: true, pos: 0, dur: 0, tracks: [], vparams: null, kbps: 0, fps: 0 };
     this.rect = [0, 0, 1, 1];
     this.start();
     this.timer = setInterval(() => this.tick(), 500);
@@ -81,7 +81,7 @@ class Mpv extends EventEmitter {
     let buf = '';
     s.on('connect', () => {
       this.sock = s;
-      ['pause', 'idle-active', 'time-pos', 'duration', 'paused-for-cache', 'track-list', 'video-params', 'demuxer-cache-state', 'seeking']
+      ['pause', 'idle-active', 'time-pos', 'duration', 'paused-for-cache', 'track-list', 'video-params', 'demuxer-cache-state', 'seeking', 'container-fps']
         .forEach((p, i) => this.send(['observe_property', i + 1, p]));
       this.applySettings();
       if (this.pending) { const p = this.pending; this.pending = null; this.load(p); }
@@ -145,6 +145,7 @@ class Mpv extends EventEmitter {
         break;
       case 'track-list': st.tracks = Array.isArray(v) ? v : []; break;
       case 'video-params': st.vparams = v || null; this.checkFrame(); break;
+      case 'container-fps': st.fps = typeof v === 'number' && isFinite(v) ? v : 0; break;
       case 'demuxer-cache-state': {
         const rate = v && v['raw-input-rate'];
         if (typeof rate === 'number' && rate > 0) st.kbps = Math.round(rate * 8 / 1000);
@@ -196,6 +197,8 @@ class Mpv extends EventEmitter {
       playing: this.isPlaying() || (this.loaded && this.buffering && !st.pause),
       pos: st.pos, dur: st.dur > 0 && isFinite(st.dur) ? st.dur : 0,
       kbps: st.kbps, behind: this.behind,
+      // Echte Bildgröße für das Schild im Player („1080p · 50 fps“)
+      vw: st.vparams && st.vparams.w > 0 ? st.vparams.w : 0, vh: st.vparams && st.vparams.h > 0 ? st.vparams.h : 0, fps: Math.round(st.fps || 0),
       audio: JSON.stringify(this.list('audio')), text: JSON.stringify(this.list('sub'))
     };
   }

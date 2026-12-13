@@ -61,6 +61,7 @@ window.AndroidBridge = {
   liveBehindMs: function () { return S.behind || 0; },
   liveCatchUp: function () { return false; },          // Oberfläche verbindet den Sender neu (beginnt beim aktuellen Bild)
   netInfo: function () { return '{"kbps":' + (S.kbps || 0) + '}'; },
+  videoInfo: function () { return S.playing && S.vw > 0 && S.vh > 0 ? JSON.stringify({ w: S.vw, h: S.vh, fps: S.fps || 0 }) : ''; },
   getBuffer: function () { return S.buffer; },
   setBuffer: function (m) { S.buffer = m === 'small' || m === 'large' ? m : 'normal'; post('setBuffer', [S.buffer]); },
   keepAwake: P('keepAwake'),
