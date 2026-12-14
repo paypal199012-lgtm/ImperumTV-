@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import WebKit
 import AVFoundation
+import AVKit
 import CoreImage
 import VideoToolbox
 import MobileVLCKit
@@ -27,6 +28,7 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
 }
 
 final class WebAppController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
+    private var airPicker: AVRoutePickerView?
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     private let playerHost = UIView()
@@ -277,6 +279,15 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
                 self?.emit("castResult", t)
             }
         case "castStop": TvCast.shared.stop(id: s(0))
+        // AirPlay-Auswahl von Apple öffnen (Smart-TVs mit AirPlay, Apple TV) – der AVPlayer schickt das Bild dann dorthin
+        case "airplayPick":
+            airPicker?.removeFromSuperview()
+            let rp = AVRoutePickerView(frame: CGRect(x: view.bounds.midX - 22, y: view.bounds.maxY - 120, width: 44, height: 44))
+            rp.prioritizesVideoDevices = true
+            rp.alpha = 0.02
+            view.addSubview(rp)
+            airPicker = rp
+            if let b = rp.subviews.compactMap({ $0 as? UIButton }).first { b.sendActions(for: .touchUpInside) }
         case "mvOpen":
             player.stop()                       // normaler Player aus: Multi-View braucht die Leitung
             if multi == nil {
@@ -448,6 +459,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             castScan: function (ip) { post('castScan', [ip || '']); return true; },
             castPlay: function (id, url, title) { post('castPlay', [id, url, title || '']); return true; },
             castStop: function (id) { post('castStop', [id]); return true; },
+            airplayPick: \(ProcessInfo.processInfo.isiOSAppOnMac ? "undefined" : "function () { post('airplayPick'); return true; }"),
             syncJump: function (p) { post('syncJump', [+p || 0]); S.pts = -1; return true; },
             syncRange1: function () { return S.rng1 >= 0 ? S.rng1 : -1; },
             setPtsProbe: function (on) { S.probe = !!on; post('setPtsProbe', [!!on]); },
@@ -598,6 +610,8 @@ final class NativePlayer {
         avView.isUserInteractionEnabled = false; vlcView.isUserInteractionEnabled = false
         host.addSubview(avView); host.addSubview(vlcView)
         avView.playerLayer.player = av
+        av.allowsExternalPlayback = true                                  // AirPlay: Bild direkt zum Fernseher
+        av.usesExternalPlaybackWhileExternalScreenIsActive = true
         avView.playerLayer.videoGravity = .resizeAspect
         av.automaticallyWaitsToMinimizeStalling = true
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in

@@ -134,6 +134,7 @@ struct RootView: View {
             engine.onChooseVariant = { [weak store] it in store?.choose(it) }
             engine.onSleep = { [weak nav] in nav?.reset(.home) }
             help.nav = nav; help.engine = engine; help.store = store
+            CastRx.shared.start(nav: nav, engine: engine, store: store)   // „Auf Fernseher“ vom Handy (gleiche Wiedergabeliste)
             if !TVStore.testMode { help.resume() }
             TVTime.load()
             SupportChat.shared.start()                 // Antworten vom Support melden
