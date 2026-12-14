@@ -40,6 +40,7 @@ jobs:
       APP_VERSION: '1.20'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Neue Farbthemen: Roségold, Saphir, Smaragd, Rubin, Amethyst und Petrol – edel und gedämpft. Oder stell dir unter „Eigene Farbe“ Farbton, Kräftigkeit und Helligkeit selbst ein.
+        • Auf den Fernseher schicken: Sender und Filme mit einem Tipp vom iPhone an deinen Fire TV mit derselben Wiedergabeliste schicken – das iPhone wird zur Fernbedienung. Oder per AirPlay an Smart-TVs von Samsung, LG, Sony und anderen.
         • Gleiche Farben auf allen Geräten: Wählst du auf dem iPad eine Farbe, übernehmen iPhone, Apple TV und Fire TV mit derselben Wiedergabeliste sie automatisch.
         • Sport: „Jetzt live · alle“ zeigt alle laufenden Spiele aller Sportarten auf einen Blick, die Sport-Kachel zeigt, wie viele gerade live sind.
         • Neuer Knopf „Hilfe“ auf der Startseite: Fernhilfe, Support-Chat und Verbindungstest an einer Stelle.
