@@ -40,7 +40,7 @@ jobs:
       APP_VERSION: '1.21'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Auf den Fernseher schicken: Sender und Filme mit einem Tipp vom iPhone an deinen Fire TV mit derselben Wiedergabeliste schicken. Oder per AirPlay an Smart-TVs von Samsung, LG, Sony und anderen.
-        • Fernbedienung am iPhone: Läuft etwas auf dem Fire TV, wird das iPhone hochkant zur Fernbedienung – Sender umschalten, Senderliste, Favoriten, Suche, bei Filmen Pause und Spulen.
+        • Fernbedienung am iPhone: Läuft etwas auf dem Fire TV, wird das iPhone hochkant zur Fernbedienung – Sender umschalten, alle Kategorien, Favoriten, Suche, bei Filmen Pause und Spulen.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
