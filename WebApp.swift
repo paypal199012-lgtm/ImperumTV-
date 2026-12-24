@@ -251,6 +251,12 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "seekBy": player.seekBy(d(0))
         case "selectTrack": player.selectTrack(s(0), Int(d(1)))
         case "setAudioLangs": player.audioLangs = s(0).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        case "epgSync":
+            // Programm (XMLTV) laden und auf dem Gerät speichern – Antwort an die Oberfläche wie bei Android
+            EpgStore.shared.sync(url: s(0), account: s(1), ids: s(2)) { [weak self] state, info in
+                if state == "done" { self?.js("window.__iosEpgLoaded && window.__iosEpgLoaded(" + info + ")") }
+                else { self?.js("window.__iosEpgFailed && window.__iosEpgFailed(" + info + ")") }
+            }
         case "setBuffer": UserDefaults.standard.set(s(0), forKey: "web.buffer")
         case "setLiveEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.liveEngine")
         case "setVodEngine": UserDefaults.standard.set(["vlc", "apple"].contains(s(0)) ? s(0) : "exo", forKey: "web.vodEngine")
@@ -532,6 +538,14 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
                     task.didFinish()
                 }
             }.resume()
+            return
+        }
+        // Gespeichertes Programm (EpgStore): gleiche Herkunft wie die Oberfläche, daher ohne CORS
+        if url.path == "/__epg.json" {
+            let data = (try? Data(contentsOf: EpgStore.fileURL)) ?? Data()
+            let r = HTTPURLResponse(url: url, statusCode: data.isEmpty ? 404 : 200, httpVersion: "HTTP/1.1",
+                                    headerFields: ["Content-Type": "application/json", "Content-Length": String(data.count), "Cache-Control": "no-store"])!
+            task.didReceive(r); task.didReceive(data); task.didFinish()
             return
         }
         // Dateien der Oberfläche aus dem App-Paket (Ordner „www“)

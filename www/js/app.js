@@ -5000,6 +5000,70 @@
             return map;
         }
     };
+    /** iPhone/iPad: gespeichertes Programm wie auf Android. EpgStore.swift lädt das XMLTV und legt es als Datei ab,
+     *  hier werden daraus dieselben Abfragen beantwortet, die Android im App-Teil hat (epgFor, epgNowFull …). */
+    var IosEpg = {
+        map: null, meta: null, busy: false, clockOff: 0, shift: 0, loading: false,
+        on: function () {
+            try { return !!(AB && !AB.epgFor && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ab); } catch (e) { return false; }
+        },
+        now: function () { return TimeFix.raw() + this.clockOff - this.shift; },
+        install: function () {
+            if (!this.on()) return;
+            var self = this;
+            this.clockOff = TimeFix.off || 0;
+            AB.setClockOffset = function (ms) { self.clockOff = +ms || 0; };
+            AB.setEpgShift = function (ms) { self.shift = +ms || 0; };
+            AB.epgFor = function (id) { var l = self.map && self.map[id]; return l ? JSON.stringify(l) : ''; };
+            AB.epgInfo = function () {
+                var m = self.meta || {};
+                return JSON.stringify({ account: m.account || '', at: m.at || 0, channels: m.channels || 0, count: m.count || 0,
+                    loaded: self.map ? (m.channels || 1) : 0, busy: self.busy || self.loading });
+            };
+            AB.epgHas = function (ids) {
+                var out = [];
+                try { JSON.parse(ids).forEach(function (id) { if (self.map && self.map[id]) out.push(id); }); } catch (e) { /* leer */ }
+                return JSON.stringify(out);
+            };
+            function at(ids, full) {
+                var out = {}, t = self.now();
+                try {
+                    JSON.parse(ids).forEach(function (id) {
+                        var l = self.map && self.map[id];
+                        if (!l) return;
+                        for (var j = 0; j < l.length; j++) {
+                            var e = l[j];
+                            if (e[0] <= t && e[1] > t) { out[id] = full ? [e[2], e[0], e[1]] : e[2]; break; }
+                            if (e[0] > t) break;
+                        }
+                    });
+                } catch (e) { /* leer */ }
+                return JSON.stringify(out);
+            }
+            AB.epgNow = function (ids) { return at(ids, false); };
+            AB.epgNowFull = function (ids) { return at(ids, true); };
+            AB.epgSync = function (url, account, ids) {
+                if (self.busy) return;
+                self.busy = true;
+                try { window.webkit.messageHandlers.ab.postMessage({ m: 'epgSync', a: [url, account, ids] }); } catch (e) { self.busy = false; }
+            };
+            window.__iosEpgLoaded = function (meta) { self.busy = false; self.load(function () { if (window.__androidEpg) window.__androidEpg('done', meta || self.meta || {}); }); };
+            window.__iosEpgFailed = function (info) { self.busy = false; if (window.__androidEpg) window.__androidEpg('error', info || {}); };
+            this.load(null);
+        },
+        /** Gespeicherte Datei holen (beim Start und nach dem Laden) */
+        load: function (then) {
+            var self = this;
+            this.loading = true;
+            fetch('/__epg.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                self.loading = false;
+                if (d && d.map) { self.map = d.map; self.meta = d.meta || {}; Epg.cache = {}; Epg.nowCache = null; Epg.nowFullCache = null; }
+                if (then) then();
+                else setTimeout(function () { try { if (Data.channels.length) Epg.sync(false); } catch (e) { /* egal */ } }, 0);
+            }, function () { self.loading = false; if (then) then(); });
+        }
+    };
+    IosEpg.install();
     /** Programm des Anbieters um ganze Stunden verschoben (häufiger Fehler beim Anbieter)? Selbst erkennen und ausgleichen.
      *  Anker: die 15-minütige „Tagesschau“ um 20:00 Uhr deutscher Zeit – läuft gleichzeitig auf vielen ARD-Sendern.
      *  Ohne solche Sender in der Liste bleibt alles, wie es ist. */
@@ -13485,7 +13549,8 @@
     EpgNowScreen.prototype.fill = function (list) {
         var self = this, token = ++this.token, slot = this.slot;
         this.chs = this.filter().filter(function (c) { return !NameTidy.isSep(c.name); });
-        if (!Epg.native()) { this.fillApi(list); return; }
+        // Ohne gespeichertes Programm (oder solange es zum ersten Mal lädt): Zeile für Zeile beim Anbieter fragen
+        if (!Epg.native() || !Epg.valid) { this.fillApi(list); return; }
         if (!Epg.valid) {
             list.appendChild(h('div', 'fb-note', (Epg.native() && Epg.info().busy) ? T("Programm wird geladen …") : T("Für diese Liste gibt es kein gespeichertes Programm.")));
             list.appendChild(h('div', 'wl-hint', T("Oben rechts: Ganzes Programm (Raster)")));
