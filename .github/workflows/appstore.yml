@@ -37,10 +37,12 @@ jobs:
     runs-on: macos-15-intel
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.21'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.22'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Auf den Fernseher schicken: Sender und Filme mit einem Tipp vom iPhone oder iPad an deinen Fire TV mit derselben Wiedergabeliste schicken. Oder per AirPlay an Smart-TVs von Samsung, LG, Sony und anderen.
-        • Fernbedienung am iPhone und iPad: Läuft etwas auf dem Fire TV, wird das Gerät zur Fernbedienung – Sender umschalten, alle Kategorien, Favoriten, Suche, bei Filmen Pause und Spulen.
+        • EPG im neuen Look: aufgebaut wie die Sport-Seite – links Jetzt, Danach und deine Kategorien, rechts die Sendungen mit Logo, Restzeit und Fortschrittsbalken. Das ganze Programm im Raster findest du oben rechts.
+        • Fenster in neuem Design, „Schaust du noch?“ mit Countdown-Ring und Schlaf-Timer mit Uhrzeit.
+        • Hilfe als Kacheln, Sortieren mit Symbolen, Farbthemen als Startpunkt bei „Eigene Farbe“.
+        • Tastatur mit Großbuchstaben und Sonderzeichen („?123“); Senderliste im Player mit Logo und laufender Sendung.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
