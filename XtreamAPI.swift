@@ -81,6 +81,8 @@ struct LiveStreamDTO: Decodable {
     let categoryId: String?
     /// Tage zum Nachschauen (0 = kein Archiv)
     let archiveDays: Int
+    /// Kennung im Programm (XMLTV „channel“)
+    let epgId: String?
 
     enum CodingKeys: String, CodingKey {
         case streamId = "stream_id"
@@ -89,6 +91,7 @@ struct LiveStreamDTO: Decodable {
         case categoryId = "category_id"
         case archive = "tv_archive"
         case archiveDuration = "tv_archive_duration"
+        case epgId = "epg_channel_id"
     }
 
     init(from decoder: Decoder) throws {
@@ -99,6 +102,7 @@ struct LiveStreamDTO: Decodable {
         categoryId = c.optionalString(.categoryId)
         let on = ((try? c.flexibleInt(.archive)) ?? 0) == 1 || ((try? c.decode(Bool.self, forKey: .archive)) ?? false)
         archiveDays = on ? max(0, (try? c.flexibleInt(.archiveDuration)) ?? 0) : 0
+        epgId = c.optionalString(.epgId)
     }
 }
 

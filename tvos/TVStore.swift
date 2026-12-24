@@ -35,6 +35,8 @@ struct TVItem: Identifiable, Hashable {
     var g: Int = 0
     /// Live: Tage zum Nachschauen beim Anbieter (0 = keine Aufzeichnung)
     var arch: Int = 0
+    /// Live: Kennung im Programm des Anbieters (XMLTV)
+    var epg: String = ""
 }
 
 // MARK: - Demo (freie Testvideos, wie auf Android)
@@ -370,8 +372,9 @@ final class TVStore: ObservableObject {
             let cats = try await api.categories("get_live_categories")
             let streams = try await api.liveStreams()
             liveCats = cats.map { TVCat(id: $0.id, name: $0.name) }
-            live = streams.map { TVItem(id: $0.streamId, name: $0.name, cat: $0.categoryId ?? "", art: Art.from($0.icon), arch: $0.archiveDays) }
+            live = streams.map { TVItem(id: $0.streamId, name: $0.name, cat: $0.categoryId ?? "", art: Art.from($0.icon), arch: $0.archiveDays, epg: $0.epgId ?? "") }
             mergeCache = [:]; mergeTagCache = [:]
+            syncEpg(acc)
         } catch {
             message = "Die Wiedergabeliste konnte nicht geladen werden: \(error.localizedDescription)"
             return
@@ -504,10 +507,48 @@ final class TVStore: ObservableObject {
 
     private var epgCache: [Int: (Date, [EPGEntry])] = [:]
 
+    /// Kennung des Zugangs für das gespeicherte Programm
+    func epgKey(_ acc: Account) -> String { Account.normalizeServer(acc.server).lowercased() + "|" + acc.username }
+
+    /// zählt hoch, wenn das gespeicherte Programm neu geladen wurde
+    @Published var epgVersion = 0
+
+    /// Ganzes Programm (XMLTV) einmal am Tag laden und auf dem Apple TV speichern – wie auf Android
+    func syncEpg(_ acc: Account) {
+        let wanted = live.map(\.epg).filter { !$0.isEmpty }
+        guard !wanted.isEmpty else { return }
+        let base = Account.normalizeServer(acc.server)
+        let q = "username=" + (acc.username.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? acc.username)
+            + "&password=" + (acc.password.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? acc.password)
+        let key = epgKey(acc), url = base + "/xmltv.php?" + q
+        EpgStore.shared.prepare { [weak self] in
+            self?.epgVersion = EpgStore.shared.version
+            EpgStore.shared.syncIfNeeded(url: url, account: key, wanted: wanted) { [weak self] in
+                self?.epgVersion = EpgStore.shared.version
+            }
+        }
+    }
+
+    /// Gespeichertes Programm für diesen Sender (nil = nicht da)
+    func storedEpg(_ item: TVItem) -> [EPGEntry]? {
+        guard case .xtream(let acc, _) = source, let l = EpgStore.shared.entries(item.epg, account: epgKey(acc)) else { return nil }
+        return TVTime.shifted(l)
+    }
+
+    /// Ist gespeichertes Programm für die aktuelle Liste da?
+    var hasStoredEpg: Bool {
+        guard case .xtream(let acc, _) = source else { return false }
+        return EpgStore.shared.ready(account: epgKey(acc))
+    }
+
     func epg(_ item: TVItem) async -> [EPGEntry] {
         switch source {
         case .demo: return DemoData.epg()
         case .xtream(let acc, _):
+            if let l = storedEpg(item) {
+                let from = TVTime.now.addingTimeInterval(-3 * 3600)
+                return l.filter { ($0.end ?? .distantFuture) > from }
+            }
             if let c = epgCache[item.id], Date().timeIntervalSince(c.0) < 600 { return TVTime.shifted(c.1) }
             let list = (try? await client(acc).shortEPG(streamId: item.id, limit: 6)) ?? []
             epgCache[item.id] = (Date(), list)
