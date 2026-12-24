@@ -12,9 +12,79 @@ final class EpgStore: NSObject {
 
     /// Fertige Datei: {"meta":{at,account,channels,count},"map":{"epg-id":[[start,ende,"Titel","Text"],…]}}
     static var fileURL: URL {
-        let dir = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+        #if os(tvOS)
+        // Apple TV: nur der Zwischenspeicher ist beschreibbar (kann das System bei Platzmangel leeren – dann lädt die App neu)
+        let where_: FileManager.SearchPathDirectory = .cachesDirectory
+        #else
+        let where_: FileManager.SearchPathDirectory = .applicationSupportDirectory
+        #endif
+        let dir = (try? FileManager.default.url(for: where_, in: .userDomainMask, appropriateFor: nil, create: true))
             ?? FileManager.default.temporaryDirectory
         return dir.appendingPathComponent("epg.json")
+    }
+
+    // MARK: Apple TV: Programm im Speicher (die iPhone-Oberfläche liest die Datei selbst)
+
+    /// epg-id → Sendungen (sortiert, ohne Verschiebung)
+    private(set) var map: [String: [EPGEntry]] = [:]
+    private(set) var account = ""
+    private(set) var savedAt: Double = 0
+    /// zählt hoch, sobald neues Programm da ist (Bildschirme rechnen dann neu)
+    private(set) var version = 0
+
+    private struct Saved { let map: [String: [EPGEntry]]; let account: String; let at: Double }
+    private var loadedOnce = false
+
+    /// Datei lesen (im Hintergrund aufrufen – bei vielen Sendern dauert das einen Moment)
+    private static func read() -> Saved? {
+        guard let data = try? Data(contentsOf: fileURL),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let m = obj["map"] as? [String: [[Any]]] else { return nil }
+        var out: [String: [EPGEntry]] = [:]
+        out.reserveCapacity(m.count)
+        for (id, list) in m {
+            out[id] = list.compactMap { x in
+                guard x.count >= 3, let s = (x[0] as? NSNumber)?.doubleValue, let e = (x[1] as? NSNumber)?.doubleValue, let t = x[2] as? String else { return nil }
+                let d = x.count > 3 ? (x[3] as? String ?? "") : ""
+                return EPGEntry(title: t, start: Date(timeIntervalSince1970: s / 1000), end: Date(timeIntervalSince1970: e / 1000), desc: d.isEmpty ? nil : d)
+            }
+        }
+        let meta = obj["meta"] as? [String: Any] ?? [:]
+        return Saved(map: out, account: meta["account"] as? String ?? "", at: (meta["at"] as? NSNumber)?.doubleValue ?? 0)
+    }
+
+    private func apply(_ r: Saved) { map = r.map; account = r.account; savedAt = r.at; version += 1 }
+
+    /// Gespeicherte Datei im Hintergrund einlesen, danach then() im Haupt-Thread
+    func loadSaved(_ then: @escaping () -> Void = {}) {
+        queue.async {
+            let r = Self.read()
+            DispatchQueue.main.async { self.loadedOnce = true; if let r = r { self.apply(r) }; then() }
+        }
+    }
+
+    /// Beim ersten Mal die gespeicherte Datei lesen, sonst sofort weiter
+    func prepare(_ then: @escaping () -> Void) {
+        if loadedOnce { then(); return }
+        loadSaved(then)
+    }
+
+    /// Programm eines Senders (nil = nicht gespeichert)
+    func entries(_ epgId: String, account acc: String) -> [EPGEntry]? {
+        guard !epgId.isEmpty, acc == account, let l = map[epgId], !l.isEmpty else { return nil }
+        return l
+    }
+
+    func ready(account acc: String) -> Bool { !map.isEmpty && acc == account }
+
+    /// Einmal am Tag (bzw. bei anderem Zugang) neu laden
+    func syncIfNeeded(url: String, account acc: String, wanted: [String], done: @escaping () -> Void) {
+        let now = Date().timeIntervalSince1970 * 1000
+        if acc == account && !map.isEmpty && now - savedAt < 20 * 3_600_000 { return }
+        let ids = (try? JSONSerialization.data(withJSONObject: Array(Set(wanted)))).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        sync(url: url, account: acc, ids: ids) { [weak self] state, _ in
+            if state == "done" { self?.loadSaved(done) }
+        }
     }
 
     private(set) var busy = false

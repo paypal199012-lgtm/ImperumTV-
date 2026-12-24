@@ -291,7 +291,7 @@ final class RemoteHelp: ObservableObject {
             if let u = st.url(it, .live) { e.play(u, item: it, kind: .live) }
         case "click:@home": engine?.stop(); nav.reset(.home)
         case "click:@live": nav.reset(.home); nav.push(.live)
-        case "click:@epg": nav.reset(.home); nav.push(.epg)
+        case "click:@epg": nav.reset(.home); nav.push(.epgNow)
         case "click:@movies": engine?.stop(); nav.reset(.home); nav.push(.movies)
         case "click:@series": engine?.stop(); nav.reset(.home); nav.push(.series)
         case "click:@settings": engine?.stop(); nav.reset(.home); nav.push(.settings)

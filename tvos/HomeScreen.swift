@@ -23,7 +23,7 @@ struct HomeScreen: View {
 
             HStack(spacing: 44) {
                 circle("live", "tv", "LIVE TV") { nav.push(.live) }
-                circle("epg", "epg", "EPG") { nav.push(.epg) }
+                circle("epg", "epg", "EPG") { nav.push(.epgNow) }
                 circle("movies", "film", "FILME") { nav.push(.movies) }
                 circle("series", "series", "SERIEN") { nav.push(.series) }
             }

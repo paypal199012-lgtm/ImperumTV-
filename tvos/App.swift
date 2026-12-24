@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem)
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem)
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -164,6 +164,7 @@ struct RootView: View {
         case .home: HomeScreen()
         case .live: LiveScreen()
         case .epg: EpgScreen()
+        case .epgNow: EpgNowScreen()
         case .movies: VodScreen(kind: .movie)
         case .series: VodScreen(kind: .series)
         case .seriesDetail(let s): SeriesScreen(series: s)
@@ -220,7 +221,7 @@ struct RootView: View {
         case "movies": nav.reset(.home); nav.push(.movies)
         case "series": nav.reset(.home); nav.push(.series)
         case "seriesdetail": if let s = store.series.first { nav.reset(.home); nav.push(.series); nav.push(.seriesDetail(s)) }
-        case "epg": nav.reset(.home); nav.push(.epg)
+        case "epg": nav.reset(.home); nav.push(.epgNow)
         case "playlists": nav.reset(.playlists)
         case "settings": nav.reset(.home); nav.push(.settings)
         case "backup": nav.reset(.home); nav.push(.settings); nav.push(.backup)
