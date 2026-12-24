@@ -39,7 +39,8 @@ jobs:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
       APP_VERSION: '1.22'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • EPG im neuen Look: aufgebaut wie die Sport-Seite – links Jetzt, Danach und deine Kategorien, rechts die Sendungen mit Logo, Restzeit und Fortschrittsbalken. Das ganze Programm im Raster findest du oben rechts.
+        • EPG im neuen Look: aufgebaut wie die Sport-Seite – links Jetzt, Gleich, Heute Abend, Morgen und deine Kategorien, rechts die Sendungen mit Logo, Restzeit und Fortschrittsbalken. Das ganze Programm im Raster findest du oben rechts.
+        • Das Programm wird jetzt einmal geladen und auf dem Gerät gespeichert – „Was läuft“ erscheint sofort für alle Sender.
         • Fenster in neuem Design, „Schaust du noch?“ mit Countdown-Ring und Schlaf-Timer mit Uhrzeit.
         • Hilfe als Kacheln, Sortieren mit Symbolen, Farbthemen als Startpunkt bei „Eigene Farbe“.
         • Tastatur mit Großbuchstaben und Sonderzeichen („?123“); Senderliste im Player mit Logo und laufender Sendung.
