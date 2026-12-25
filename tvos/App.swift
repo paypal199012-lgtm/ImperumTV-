@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem)
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -184,6 +184,7 @@ struct RootView: View {
         case .devcheck(let f): DevCheckScreen(first: f)
         case .chat: ChatScreen()
         case .catchup(let ch): CatchupScreen(channel: ch)
+        case .account: AccountScreen()
         }
     }
 
@@ -223,6 +224,7 @@ struct RootView: View {
         case "seriesdetail": if let s = store.series.first { nav.reset(.home); nav.push(.series); nav.push(.seriesDetail(s)) }
         case "epg": nav.reset(.home); nav.push(.epgNow)
         case "playlists": nav.reset(.playlists)
+        case "account": nav.reset(.home); nav.push(.settings); nav.push(.account)
         case "settings": nav.reset(.home); nav.push(.settings)
         case "backup": nav.reset(.home); nav.push(.settings); nav.push(.backup)
         case "backupchoose": nav.reset(.home); nav.push(.settings); Backup.shared.testChoice()

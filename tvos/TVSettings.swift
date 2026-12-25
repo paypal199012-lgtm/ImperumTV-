@@ -311,7 +311,7 @@ struct SettingsScreen: View {
                     row("shield", "Fernhilfe", help.on ? "Läuft · Code \(help.codeText)" : "Support hilft") {
                         if help.on { help.askingStop = true } else { help.asking = true }
                     }
-                    row("user", "Konto", "Kostenlos") { show("ImperumTV für Apple TV ist kostenlos") }
+                    row("user", "Konto", store.expiry.map { "Abo bis " + $0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) } ?? "Ansehen") { nav.push(.account) }
                     row("resume", "Weiterschauen löschen", "\(resume.entries.count + resume.seen.count)") { resume.clearAll(); show("Weiterschauen und Gesehen gelöscht") }
                     row("star", "Favoriten löschen", "\(store.favorites.count)") { store.clearFavorites(); show("Favoriten gelöscht") }
                     if Parental.hasPin {
