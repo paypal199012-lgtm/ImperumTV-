@@ -28,6 +28,149 @@ struct PlaylistsScreen: View {
     }
 
     var body: some View {
+        Group {
+            if store.lists.isEmpty { startView } else { listView }
+        }
+        .frame(width: 1920, height: 1080)
+        .defaultFocus($focus, firstSpot)
+        .onAppear { focus = firstSpot }
+        .task {
+            // Liste auf der Website eingetragen? Alle 15 s nachsehen, solange dieser Bildschirm offen ist
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                if Task.isCancelled { break }
+                await store.refreshLists()
+            }
+        }
+    }
+
+    private var helpButton: some View {
+        Button { if help.on { help.askingStop = true } else { help.asking = true } } label: {
+            HStack(spacing: 10) {
+                Icon("user", 28)
+                Text(help.on ? "Fernhilfe · Code \(help.codeText)" : "Fernhilfe").font(UI.font(24, .bold))
+            }
+            .padding(.horizontal, 24).frame(height: 56)
+        }
+        .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .black.opacity(0.45), ring: false, solid: true))
+    }
+
+    // MARK: Erster Start (noch keine Wiedergabeliste): drei Schritte, Code groß, Erklärung zur eigenen Liste
+
+    private var startView: some View {
+        let soft = Color(rgb: 0xcfc5b6), gray = Color(rgb: 0xa89f92), warm = Color(rgb: 0xf0cf7e)
+        return ZStack(alignment: .topLeading) {
+            HStack {
+                Spacer()
+                helpButton
+            }
+                .focusSection()
+                .place(1000, 22, 660, 60)
+
+            HStack(spacing: 0) {
+                step(1, "Scannen", on: true)
+                Rectangle().fill(.white.opacity(0.12)).frame(width: 150, height: 2).padding(.horizontal, 24)
+                step(2, "Eigene Liste eintragen", on: false)
+                Rectangle().fill(.white.opacity(0.12)).frame(width: 150, height: 2).padding(.horizontal, 24)
+                step(3, "Fertig", on: false)
+            }
+            .place(0, 96, 1920, 50, alignment: .center)
+
+            Text("Scanne den Code mit deinem Handy").font(UI.font(58, .bold)).foregroundColor(.white)
+                .place(80, 166, 1760, 72, alignment: .center)
+            Text("Auf der Seite trägst du dann deine eigene Wiedergabeliste ein – deine Gerätedaten sind schon drin.")
+                .font(UI.font(26)).foregroundColor(gray).multilineTextAlignment(.center)
+                .place(160, 244, 1600, 40, alignment: .center)
+            if let m = store.message {
+                Text(m).font(UI.font(22)).foregroundColor(Color(rgb: 0xff8a7a)).lineLimit(1)
+                    .place(160, 288, 1600, 34, alignment: .center)
+            }
+
+            HStack(spacing: 80) {
+                if let img = qrImage(link) {
+                    Image(uiImage: img).interpolation(.none).resizable()
+                        .frame(width: 316, height: 316).padding(24)
+                        .background(RoundedRectangle(cornerRadius: 32).fill(.white))
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 40).fill(LinearGradient(
+                            colors: [warm, warm.opacity(0.15), Color(rgb: 0xc99a42), warm],
+                            startPoint: .topTrailing, endPoint: .bottomLeading)))
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("MAC-Adresse").font(UI.font(22)).foregroundColor(gray)
+                    Text(store.device.mac.uppercased()).font(.system(size: 54, weight: .bold, design: .monospaced))
+                        .foregroundColor(UI.gold).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, 18)
+                    Text("Geräte-Schlüssel").font(UI.font(22)).foregroundColor(gray)
+                    Text(spacedKey).font(.system(size: 54, weight: .bold, design: .monospaced))
+                        .foregroundColor(UI.gold).padding(.bottom, 18)
+                    (Text("Kein Handy zur Hand? Öffne ") + Text(RemoteConfig.websiteHost).foregroundColor(warm).bold()
+                        + Text(" und tippe die beiden Werte ein."))
+                        .font(UI.font(24)).foregroundColor(soft).lineSpacing(6).fixedSize(horizontal: false, vertical: true)
+                    Text(store.listsLoaded ? "Dein Gerät ist verbunden." : "Gerät wird angemeldet …")
+                        .font(UI.font(21)).foregroundColor(Color(rgb: 0x9fd8a9)).padding(.top, 12)
+                }
+                .frame(width: 680, alignment: .leading)
+            }
+            .place(0, 330, 1920, 390, alignment: .center)
+
+            HStack(alignment: .top, spacing: 22) {
+                Text("i").font(UI.font(26, .heavy)).foregroundColor(Color(rgb: 0x1b150b))
+                    .frame(width: 46, height: 46).background(Circle().fill(warm))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Du brauchst deine eigene Wiedergabeliste").font(UI.font(26, .bold)).foregroundColor(.white)
+                    (Text("ImperumTV ist nur der Player und verkauft keine Inhalte. Die Liste bekommst du von deinem Anbieter – als ")
+                        + Text("Link (M3U)").foregroundColor(warm) + Text(" oder als ")
+                        + Text("Zugang mit Server, Benutzername und Passwort").foregroundColor(warm) + Text("."))
+                        .font(UI.font(22)).foregroundColor(soft).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 28).padding(.vertical, 22)
+            .frame(width: 1260, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 22).fill(warm.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(warm.opacity(0.35), lineWidth: 1))
+            .place(330, 735, 1260, 160)
+
+            HStack(spacing: 16) {
+                Button { Task { busy = true; await store.refreshLists(); busy = false } } label: {
+                    Text(busy ? "Lädt …" : "Aktualisieren").font(UI.font(24, .bold)).padding(.horizontal, 30).frame(height: 62)
+                }
+                .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
+                Button { Task { await choose { store.useDemo() } } } label: {
+                    Text("Demo ansehen").font(UI.font(24, .bold)).padding(.horizontal, 30).frame(height: 62)
+                }
+                .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
+                .remoteFocused($focus, equals: .demo)
+            }
+            .focusSection()
+            .place(0, 915, 1920, 72, alignment: .center)
+
+            Text("ImperumTV ist ein Player für deine eigenen Wiedergabelisten · ImperumTV verkauft keine Inhalte")
+                .font(UI.font(19)).foregroundColor(UI.muted).place(0, 1024, 1920, 34, alignment: .center)
+        }
+    }
+
+    private var spacedKey: String {
+        let k = store.device.key
+        guard k.count == 6 else { return k }
+        return String(k.prefix(3)) + " " + String(k.suffix(3))
+    }
+
+    private func step(_ n: Int, _ title: String, on: Bool) -> some View {
+        HStack(spacing: 14) {
+            Text("\(n)").font(UI.font(24, .heavy))
+                .foregroundColor(on ? Color(rgb: 0x1b150b) : Color(rgb: 0x8f877a))
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(on ? Color(rgb: 0xf0cf7e) : .clear))
+                .overlay(Circle().stroke(on ? Color(rgb: 0xf0cf7e) : .white.opacity(0.2), lineWidth: 2))
+                .background(Circle().fill(Color(rgb: 0xf0cf7e).opacity(on ? 0.16 : 0)).padding(-7))
+            Text(LocalizedStringKey(title)).font(UI.font(24, .semibold)).foregroundColor(on ? .white : Color(rgb: 0x8f877a))
+        }
+    }
+
+    // MARK: Mit Wiedergabelisten (wie bisher)
+
+    private var listView: some View {
         ZStack(alignment: .topLeading) {
             HStack(spacing: 22) {
                 Image("Logo").resizable().scaledToFit().themedLogo().frame(height: 60)
@@ -104,17 +247,6 @@ struct PlaylistsScreen: View {
 
             Text("ImperumTV ist ein Player für deine eigenen Wiedergabelisten · ImperumTV verkauft keine Inhalte")
                 .font(UI.font(21)).foregroundColor(UI.muted).place(0, 960, 1920, 40, alignment: .center)
-        }
-        .frame(width: 1920, height: 1080)
-        .defaultFocus($focus, firstSpot)
-        .onAppear { focus = firstSpot }
-        .task {
-            // Liste auf der Website eingetragen? Alle 15 s nachsehen, solange dieser Bildschirm offen ist
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
-                if Task.isCancelled { break }
-                await store.refreshLists()
-            }
         }
     }
 
