@@ -356,7 +356,16 @@ final class PlayerEngine: ObservableObject {
         stallTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             guard let self = self, !Task.isCancelled, self.buffering, self.item?.id == it.id else { return }
-            self.onStall?(it, "Bild steht länger als \(String(format: "%.1f", wait)) s")
+            // Fehlerbericht erst ab 3 s: kurze Ruckler, die der Ersatzsender/Neuverbinden gleich behebt, sind kein Fehler
+            if wait >= 3 { self.onStall?(it, "Bild steht länger als \(String(format: "%.1f", wait)) s") }
+            else {
+                let rest = 3 - wait
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(rest * 1_000_000_000))
+                    guard let self = self, self.buffering, self.item?.id == it.id else { return }
+                    self.onStall?(it, "Bild steht länger als 3 s")
+                }
+            }
             if !self.tryAlt() { self.reconnect() }
         }
     }
