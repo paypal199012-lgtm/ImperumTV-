@@ -55,7 +55,7 @@ struct PlaylistsScreen: View {
         .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .black.opacity(0.45), ring: false, solid: true))
     }
 
-    // MARK: Erster Start (noch keine Wiedergabeliste): drei Schritte, Code groß, Erklärung zur eigenen Liste
+    // MARK: Erster Start (noch keine Wiedergabeliste): zwei Wege nebeneinander, Erklärung zur eigenen Liste
 
     private var startView: some View {
         let soft = Color(rgb: 0xcfc5b6), gray = Color(rgb: 0xa89f92), warm = Color(rgb: 0xf0cf7e)
@@ -64,54 +64,59 @@ struct PlaylistsScreen: View {
                 Spacer()
                 helpButton
             }
-                .focusSection()
-                .place(1000, 22, 660, 60)
+            .focusSection()
+            .place(1000, 22, 660, 60)
 
-            HStack(spacing: 0) {
-                step(1, "Scannen", on: true)
-                Rectangle().fill(.white.opacity(0.12)).frame(width: 150, height: 2).padding(.horizontal, 24)
-                step(2, "Eigene Liste eintragen", on: false)
-                Rectangle().fill(.white.opacity(0.12)).frame(width: 150, height: 2).padding(.horizontal, 24)
-                step(3, "Fertig", on: false)
-            }
-            .place(0, 96, 1920, 50, alignment: .center)
-
-            Text("Scanne den Code mit deinem Handy").font(UI.font(58, .bold)).foregroundColor(.white)
-                .place(80, 166, 1760, 72, alignment: .center)
-            Text("Auf der Seite trägst du dann deine eigene Wiedergabeliste ein – deine Gerätedaten sind schon drin.")
-                .font(UI.font(26)).foregroundColor(gray).multilineTextAlignment(.center)
-                .place(160, 244, 1600, 40, alignment: .center)
-            if let m = store.message {
-                Text(m).font(UI.font(22)).foregroundColor(Color(rgb: 0xff8a7a)).lineLimit(1)
-                    .place(160, 288, 1600, 34, alignment: .center)
-            }
-
-            HStack(spacing: 80) {
-                if let img = qrImage(link) {
-                    Image(uiImage: img).interpolation(.none).resizable()
-                        .frame(width: 316, height: 316).padding(24)
-                        .background(RoundedRectangle(cornerRadius: 32).fill(.white))
-                        .padding(10)
-                        .background(RoundedRectangle(cornerRadius: 40).fill(LinearGradient(
-                            colors: [warm, warm.opacity(0.15), Color(rgb: 0xc99a42), warm],
-                            startPoint: .topTrailing, endPoint: .bottomLeading)))
+            HStack(spacing: 30) {
+                Image("Logo").resizable().scaledToFit().themedLogo().frame(height: 92)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Willkommen! Füge deine eigene Liste hinzu.").font(UI.font(54, .bold)).foregroundColor(.white).lineLimit(1)
+                    Text("Such dir einen Weg aus – beide dauern etwa eine Minute.").font(UI.font(25)).foregroundColor(gray)
                 }
+                Spacer(minLength: 0)
+            }
+            .place(100, 84, 1720, 110)
+
+            HStack(alignment: .top, spacing: 40) {
+                // links: mit dem Handy scannen
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("MAC-Adresse").font(UI.font(22)).foregroundColor(gray)
-                    Text(store.device.mac.uppercased()).font(.system(size: 54, weight: .bold, design: .monospaced))
-                        .foregroundColor(UI.gold).lineLimit(1).minimumScaleFactor(0.6).padding(.bottom, 18)
-                    Text("Geräte-Schlüssel").font(UI.font(22)).foregroundColor(gray)
-                    Text(spacedKey).font(.system(size: 54, weight: .bold, design: .monospaced))
-                        .foregroundColor(UI.gold).padding(.bottom, 18)
-                    (Text("Kein Handy zur Hand? Öffne ") + Text(RemoteConfig.websiteHost).foregroundColor(warm).bold()
-                        + Text(" und tippe die beiden Werte ein."))
-                        .font(UI.font(24)).foregroundColor(soft).lineSpacing(6).fixedSize(horizontal: false, vertical: true)
-                    Text(store.listsLoaded ? "Dein Gerät ist verbunden." : "Gerät wird angemeldet …")
-                        .font(UI.font(21)).foregroundColor(Color(rgb: 0x9fd8a9)).padding(.top, 12)
+                    tag("Am schnellsten", gold: true)
+                    Text("Mit dem Handy scannen").font(UI.font(38, .bold)).foregroundColor(.white).padding(.top, 16)
+                    HStack(spacing: 40) {
+                        if let img = qrImage(link) {
+                            Image(uiImage: img).interpolation(.none).resizable()
+                                .frame(width: 254, height: 254).padding(18)
+                                .background(RoundedRectangle(cornerRadius: 24).fill(.white))
+                        }
+                        (Text("Kamera auf den Code halten.\n\nDie Seite öffnet sich – ")
+                            + Text("deine Gerätedaten sind schon eingetragen.").foregroundColor(warm).bold()
+                            + Text(" Dann trägst du dort deine eigene Wiedergabeliste ein."))
+                            .font(UI.font(25)).foregroundColor(soft).lineSpacing(6).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 28)
+                    Spacer(minLength: 0)
                 }
-                .frame(width: 680, alignment: .leading)
+                .padding(.horizontal, 46).padding(.vertical, 40)
+                .frame(width: 840, height: 490, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 32).fill(LinearGradient(
+                    colors: [warm.opacity(0.14), .white.opacity(0.02)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .overlay(RoundedRectangle(cornerRadius: 32).stroke(warm, lineWidth: 2))
+
+                // rechts: im Browser eintippen
+                VStack(alignment: .leading, spacing: 0) {
+                    tag("Oder im Browser", gold: false)
+                    Text("Website öffnen, Daten eintippen").font(UI.font(38, .bold)).foregroundColor(.white).padding(.top, 16)
+                    Text(RemoteConfig.websiteHost).font(UI.font(46, .heavy)).foregroundColor(warm).padding(.top, 20)
+                    codeRow("MAC-Adresse", store.device.mac.uppercased()).padding(.top, 20)
+                    codeRow("Geräte-Schlüssel", spacedKey).padding(.top, 14)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 46).padding(.vertical, 40)
+                .frame(width: 840, height: 490, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: 32).fill(.white.opacity(0.035)))
+                .overlay(RoundedRectangle(cornerRadius: 32).stroke(.white.opacity(0.09), lineWidth: 1))
             }
-            .place(0, 330, 1920, 390, alignment: .center)
+            .place(100, 250, 1720, 490)
 
             HStack(alignment: .top, spacing: 22) {
                 Text("i").font(UI.font(26, .heavy)).foregroundColor(Color(rgb: 0x1b150b))
@@ -126,46 +131,61 @@ struct PlaylistsScreen: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(width: 1260, alignment: .topLeading)
+            .frame(width: 1720, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 22).fill(warm.opacity(0.07)))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(warm.opacity(0.35), lineWidth: 1))
-            .place(330, 735, 1260, 160)
+            .place(100, 770, 1720, 140)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 18) {
+                Circle().fill(store.message == nil ? warm : Color(rgb: 0xff8a7a)).frame(width: 16, height: 16)
+                    .background(Circle().fill((store.message == nil ? warm : Color(rgb: 0xff8a7a)).opacity(0.18)).padding(-8))
+                Text(store.message ?? (store.listsLoaded ? "Warte auf deine Liste – sie erscheint hier von selbst." : "Gerät wird angemeldet …"))
+                    .font(UI.font(25)).foregroundColor(store.message == nil ? Color(rgb: 0xe8dcc4) : Color(rgb: 0xff8a7a)).lineLimit(1)
+            }
+            .place(108, 945, 900, 50)
+
+            HStack(spacing: 14) {
+                Spacer()
                 Button { Task { busy = true; await store.refreshLists(); busy = false } } label: {
-                    Text(busy ? "Lädt …" : "Aktualisieren").font(UI.font(24, .bold)).padding(.horizontal, 30).frame(height: 62)
+                    Text(busy ? "Lädt …" : "Aktualisieren").font(UI.font(23, .bold)).padding(.horizontal, 28).frame(height: 60)
                 }
                 .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
                 Button { Task { await choose { store.useDemo() } } } label: {
-                    Text("Demo ansehen").font(UI.font(24, .bold)).padding(.horizontal, 30).frame(height: 62)
+                    Text("Demo ansehen").font(UI.font(23, .bold)).padding(.horizontal, 28).frame(height: 60)
                 }
                 .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.08), ring: false, solid: true))
                 .remoteFocused($focus, equals: .demo)
             }
             .focusSection()
-            .place(0, 915, 1920, 72, alignment: .center)
+            .place(1000, 930, 820, 72)
 
             Text("ImperumTV ist ein Player für deine eigenen Wiedergabelisten · ImperumTV verkauft keine Inhalte")
                 .font(UI.font(19)).foregroundColor(UI.muted).place(0, 1024, 1920, 34, alignment: .center)
         }
     }
 
+    private func tag(_ t: String, gold: Bool) -> some View {
+        Text(LocalizedStringKey(t)).font(UI.font(20, .bold))
+            .foregroundColor(gold ? Color(rgb: 0x1b150b) : Color(rgb: 0xdddddd))
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .background(Capsule().fill(gold ? Color(rgb: 0xf0cf7e) : .white.opacity(0.1)))
+    }
+
+    private func codeRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(LocalizedStringKey(label)).font(UI.font(21)).foregroundColor(Color(rgb: 0xa89f92))
+            Spacer(minLength: 16)
+            Text(value).font(.system(size: 40, weight: .bold, design: .monospaced)).foregroundColor(UI.gold)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: 18).fill(.black.opacity(0.32)))
+    }
+
     private var spacedKey: String {
         let k = store.device.key
         guard k.count == 6 else { return k }
         return String(k.prefix(3)) + " " + String(k.suffix(3))
-    }
-
-    private func step(_ n: Int, _ title: String, on: Bool) -> some View {
-        HStack(spacing: 14) {
-            Text("\(n)").font(UI.font(24, .heavy))
-                .foregroundColor(on ? Color(rgb: 0x1b150b) : Color(rgb: 0x8f877a))
-                .frame(width: 48, height: 48)
-                .background(Circle().fill(on ? Color(rgb: 0xf0cf7e) : .clear))
-                .overlay(Circle().stroke(on ? Color(rgb: 0xf0cf7e) : .white.opacity(0.2), lineWidth: 2))
-                .background(Circle().fill(Color(rgb: 0xf0cf7e).opacity(on ? 0.16 : 0)).padding(-7))
-            Text(LocalizedStringKey(title)).font(UI.font(24, .semibold)).foregroundColor(on ? .white : Color(rgb: 0x8f877a))
-        }
     }
 
     // MARK: Mit Wiedergabelisten (wie bisher)
