@@ -2822,7 +2822,8 @@
     var STORE_BUILD = false;
 
     var Demo = {
-        ENABLED: WEBOS,                  // nur auf LG (webOS): „Demo ansehen“ für die Prüfer im LG-Store; sonst ausgeblendet
+        // LG (webOS) und App-Store-Version (iPhone/iPad/Mac): „Demo“ für die Prüfer, nur solange noch keine Wiedergabeliste da ist
+        ENABLED: WEBOS || STORE_BUILD,
         playlist: { id: 'demo', name: 'Demo', demo: true },
         account: function () { return { server: 'demo://imperumtv', username: 'demo', password: 'demo', demo: true }; },
         FILMS: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/',
