@@ -233,6 +233,7 @@ final class PlayerEngine: ObservableObject {
         self.kind = kind
         self.title = title ?? item.name
         self.art = art ?? item.art
+        if kind == .live { LastLive.item = item; LastLive.at = Date() }    // für „Sender geht nicht“ im Support-Chat
         position = 0; duration = 0
         currentURL = url
         triedVLC = forceVLC

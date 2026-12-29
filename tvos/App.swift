@@ -242,7 +242,10 @@ struct RootView: View {
             }
         case "favorites": nav.reset(.home); nav.push(.favorites)
         case "football": nav.reset(.home); nav.push(.football)
-        case "chat": nav.reset(.home); nav.push(.chat)
+        case "chat", "chatantwort":
+            if let ch = store.live.first { LastLive.item = ch; LastLive.at = Date() }
+            if s == "chatantwort" { SupportChat.shared.testMessages() }
+            nav.reset(.home); nav.push(.chat)
         case "profiles": nav.reset(.home); nav.push(.profiles)
         case "moviedetail": if let m = store.vod.first { nav.reset(.home); nav.push(.movies); nav.push(.movieDetail(m)) }
         default: nav.reset(.home)
