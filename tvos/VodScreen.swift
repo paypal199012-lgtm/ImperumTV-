@@ -135,14 +135,15 @@ struct VodScreen: View {
                     CatRow(name: "Sortieren: \(Self.sorts[sort])", icon: nil, gold: true) { sort = (sort + 1) % Self.sorts.count }
                         .remoteFocused($focus, equals: .sort)
                     SectionHead(text: "Für dich")
-                    row("all", "☰ Alle", movieCount(store.visible(kind)))
-                    row("fav", "★ Favoriten", store.items(kind).filter { store.isFav($0, kind) }.count)
-                    row("resume", "▶ Weiter ansehen", started.count)
+                    let vis = store.visible(kind), st = started
+                    row("all", "☰ Alle", movieCount(vis))
+                    row("fav", "★ Favoriten", movieCount(store.favItems(kind)))
+                    row("resume", "▶ Weiter ansehen", movieCount(vis.filter { st.contains($0.id) }))
                     if kind == .movie {
-                        row("seen", "✓ Gesehen", movieCount(store.items(kind).filter { resume.isSeen(src, movie: $0.id) }))
+                        row("seen", "✓ Gesehen", movieCount(vis.filter { resume.isSeen(src, movie: $0.id) }))
                     }
                     SectionHead(text: "Neu & Stöbern")
-                    if kind == .series { row("neweps", "● Neue Folgen", store.newEpisodes.count) }
+                    if kind == .series { row("neweps", "● Neue Folgen", movieCount(vis.filter { store.newEpisodes.contains($0.id) })) }
                     row("new", "Zuletzt hinzugefügt", nil)
                     if kind == .movie { row("unseen", "Nicht gesehen", nil) }
                     let gc = genres.counts(kind, store.visible(kind), store)
@@ -155,6 +156,11 @@ struct VodScreen: View {
                     SectionHead(text: "Kategorien")
                     ForEach(store.visibleCats(kind)) { c in
                         row(c.id, (store.catLocked(kind, c.id) ? "🔒 " : "") + c.name, nil)
+                            .contextMenu {
+                                if store.canHideCats {
+                                    Button("Kategorie ausblenden", role: .destructive) { if cat == c.id { cat = "all" }; store.hideCat(kind, c) }
+                                }
+                            }
                     }
                 }
                 .padding(.vertical, 20).padding(.horizontal, 10)

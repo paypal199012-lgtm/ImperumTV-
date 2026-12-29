@@ -70,6 +70,9 @@ struct EpgNowScreen: View {
             }
         }
         .frame(width: 1920, height: 1080)
+        .onAppear {
+            if cat != "all", cat != "fav", !store.visibleCats(.live).contains(where: { $0.id == cat }) { cat = "all" }
+        }
         .defaultFocus($focus, .slot("now"))
         .task(id: "\(slot)|\(cat)|\(tick)|\(store.epgVersion)|\(stored)") { await compute() }
         .task {

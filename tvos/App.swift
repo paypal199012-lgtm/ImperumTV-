@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, homeTiles
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, homeTiles, hidden, ownColor
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -187,6 +187,8 @@ struct RootView: View {
         case .account: AccountScreen()
         case .lands: LandsScreen()
         case .homeTiles: HomeTilesScreen()
+        case .hidden: HiddenScreen()
+        case .ownColor: OwnColorScreen()
         }
     }
 
@@ -232,8 +234,17 @@ struct RootView: View {
         case "lands": store.lands = []; nav.reset(.home); nav.push(.settings); nav.push(.lands)
         case "landsan": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.settings); nav.push(.lands)
         case "landslive": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.live)
+        case "hidden":
+            store.lands = []
+            for c in store.liveCats.prefix(2) { store.hideCat(.live, c) }
+            for ch in store.live.suffix(3) { store.hide(ch) }
+            nav.reset(.home); nav.push(.settings); nav.push(.hidden)
+        case "hiddenlive": nav.reset(.home); nav.push(.live)
+        case "hiddennone": store.unhideAll(); nav.reset(.home); nav.push(.settings); nav.push(.hidden)
+        case "owncolor": Theme.currentId = "custom"; nav.reset(.home); nav.push(.settings); nav.push(.ownColor)
+        case "ownset": Theme.currentId = "custom"; nav.reset(.home); nav.push(.settings)
         case "hometiles": HomeTiles.own = nil; nav.reset(.home); nav.push(.homeTiles)
-        case "homeown": HomeTiles.own = ["favs", "search", "profiles", "settings"]; nav.reset(.home); nav.push(.settings); nav.pop()
+        case "homeown": HomeTiles.own = ["favs", "search", "settings"]; nav.reset(.home); nav.push(.settings); nav.pop()
         case "backup": nav.reset(.home); nav.push(.settings); nav.push(.backup)
         case "backupchoose": nav.reset(.home); nav.push(.settings); Backup.shared.testChoice()
         case "backupqr": nav.reset(.home); nav.push(.settings); nav.push(.backup)

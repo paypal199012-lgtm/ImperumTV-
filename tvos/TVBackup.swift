@@ -83,7 +83,7 @@ final class Backup: ObservableObject {
         if k == "tv.profiles" || k == "tv.profile" { return "profiles" }
         if base("tv.resume") { return "resume" }
         if base("tv.seen") { return "seen" }
-        if k == "tv.pinCats" || k == "tv.pinAdult" || base("tv.hidden") { return "parental" }
+        if k == "tv.pinCats" || k == "tv.pinAdult" || base("tv.hidden") || base("tv.hiddenCats") { return "parental" }
         if settingsKeys.contains(k) || base("tv.homeTiles") { return "settings" }
         return nil
     }
@@ -267,6 +267,10 @@ final class Backup: ObservableObject {
         choice = nil
         // alles neu einlesen
         if !Profiles.list.contains(where: { $0.id == Profiles.currentId }) { Profiles.currentId = "p0" }
+        if !c.foreign {
+            store?.landGen += 1
+            if groups.contains("settings") { store?.lands = ud.stringArray(forKey: "tv.lands") ?? [] }
+        }
         store?.setProfile(Profiles.currentId)
         resume?.setProfile(Profiles.currentId)
         store?.objectWillChange.send()

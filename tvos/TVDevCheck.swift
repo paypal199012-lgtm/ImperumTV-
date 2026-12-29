@@ -75,7 +75,7 @@ struct DevCheckScreen: View {
     @FocusState private var focus: String?
 
     private static let items: [(String, String)] = [("🖥", "Bildschirm"), ("🎞", "Videoformate"), ("🔊", "Ton"),
-                                                     ("🧠", "Leistung"), ("📶", "Internet"), ("▶", "Player")]
+                                                     ("@speed", "Leistung"), ("📶", "Internet"), ("▶", "Player")]
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -117,7 +117,8 @@ struct DevCheckScreen: View {
         let active = running && i == step
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Text(c.icon).font(UI.font(40))
+                if c.icon.hasPrefix("@") { Icon(String(c.icon.dropFirst()), 44).foregroundColor(UI.gold) }
+                else { Text(c.icon).font(UI.font(40)) }
                 Text(c.title).font(UI.font(30, .bold))
                 Spacer()
                 Text(c.ok == nil ? (active ? "…" : "") : c.ok! ? "✓" : "!").font(UI.font(32, .bold))

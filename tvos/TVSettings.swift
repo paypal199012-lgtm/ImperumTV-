@@ -198,8 +198,6 @@ struct SettingsScreen: View {
     @EnvironmentObject var resume: ResumeBook
     @AppStorage("tv.theme") private var theme = "gold"
     @AppStorage("tv.themeH") private var themeH = 40.0
-    @AppStorage("tv.themeS") private var themeS = 1.0
-    @AppStorage("tv.themeL") private var themeL = 1.0
     @AppStorage("tv.clock") private var clock = "sec"
     @AppStorage("tv.autonext") private var autoNext = true
     @AppStorage("tv.intro") private var introBtn = true
@@ -272,18 +270,7 @@ struct SettingsScreen: View {
                         resume.lookChanged()
                     }
                     if theme == "custom" {
-                        // Eigene Farbe: jedes OK ein Schritt weiter (am Ende wieder von vorn) – die App färbt sich sofort um
-                        row("tv", "Farbton", "\(Int(themeH))°") { themeH = themeH >= 340 ? 0 : themeH + 20; resume.lookChanged() }
-                        row("tv", "Kräftigkeit", "\(Int((themeS * 100).rounded())) %") {
-                            let st: [Double] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
-                            themeS = st.first { $0 > themeS + 0.01 } ?? st[0]
-                            resume.lookChanged()
-                        }
-                        row("tv", "Helligkeit", "\(Int((themeL * 100).rounded())) %") {
-                            let st: [Double] = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3]
-                            themeL = st.first { $0 > themeL + 0.01 } ?? st[0]
-                            resume.lookChanged()
-                        }
+                        row("drop", "Eigene Farbe einstellen", "\(Int(themeH))°") { nav.push(.ownColor) }
                     }
                     row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") {
                         clock = clock == "sec" ? "min" : clock == "min" ? "off" : "sec"
@@ -300,10 +287,7 @@ struct SettingsScreen: View {
                     row("lock", "Kinderschutz", Parental.hasPin ? "An" : "Aus") {
                         if Parental.hasPin { nav.push(.lockCats) } else { pinMode = "set" }
                     }
-                    row("list", "Ausgeblendete Sender", store.hidden.isEmpty ? "Keine" : "\(store.hidden.count)") {
-                        if !store.hidden.isEmpty { store.unhideAll(); show("Alle Sender wieder eingeblendet") }
-                        else { show("Sender ausblenden: in Live TV auf einem Sender OK lange drücken") }
-                    }
+                    row("eyeoff", "Ausgeblendet", store.hiddenLabel) { nav.push(.hidden) }
                     row("users", "Profile", Profiles.list.count > 1 ? Profiles.current.name : "Aus") { nav.push(.profiles) }
                 }
                 section("shield", "Konto") {

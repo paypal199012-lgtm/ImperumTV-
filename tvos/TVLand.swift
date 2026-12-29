@@ -175,15 +175,17 @@ struct LandCount: Identifiable {
 }
 
 extension TVStore {
-    /// Kategorien (Kennungen), die wegen der Länder-Auswahl nicht gezeigt werden.
+    /// Kategorien (Kennungen), die wegen der Länder-Auswahl nicht gezeigt werden oder von Hand ausgeblendet sind.
     /// Gibt es in dieser Liste keins der gewählten Länder, wird nicht gefiltert – sonst wäre sie leer.
     func landHidden(_ kind: MediaKind) -> Set<String> {
-        guard !lands.isEmpty else { return [] }
-        let key = "\(landGen)|\(lands.joined(separator: ","))|\(Profiles.currentId)"
+        let kid = Profiles.isKids ? "\(Parental.autoAdult)\(Parental.lockedCats.sorted())" : ""
+        let key = "\(landGen)|\(lands.joined(separator: ","))|\(Profiles.currentId)|\(kid)"
         if let m = landMemo[kind], m.key == key { return m.hidden }
         let sel = Set(lands)
         var hidden: Set<String> = [], any = false
-        for c in cats(kind) {
+        let own = hiddenCats, pre = kind.rawValue + ":"
+        let byHand: Set<String> = own.isEmpty ? [] : Set(cats(kind).filter { own.contains(pre + $0.name) }.map(\.id))
+        for c in cats(kind) where !sel.isEmpty && !byHand.contains(c.id) {
             let l = Land.of(c.name)
             if l.isEmpty { continue }
             if l.contains(where: { sel.contains($0) }) {
@@ -191,6 +193,7 @@ extension TVStore {
             } else { hidden.insert(c.id) }
         }
         if !any { hidden = [] }
+        hidden.formUnion(byHand)
         let list = hidden.isEmpty ? [] : items(kind).filter { !hidden.contains($0.cat) }
         landMemo[kind] = (key: key, hidden: hidden, items: list)
         return hidden
@@ -203,9 +206,15 @@ extension TVStore {
 
     /// Favoriten bleiben, auch wenn ihr Land nicht gewählt ist (Kindersicherung und ausgeblendete Sender gelten weiter)
     func favItems(_ kind: MediaKind) -> [TVItem] {
-        let fav = items(kind).filter { isFav($0, kind) }
-        let blocked: Set<String> = Parental.enabled ? Set(cats(kind).filter { Parental.locked(kind, $0.name) }.map(\.id)) : []
-        return fav.filter { !blocked.contains($0.cat) && !(kind == .live && isHidden($0)) }
+        let src = sourceName, pre = "\(src)|\(kind.rawValue):"
+        let ids = Set(favorites.compactMap { $0.hasPrefix(pre) ? Int($0.dropFirst(pre.count)) : nil })
+        guard !ids.isEmpty else { return [] }
+        let fav = items(kind).filter { ids.contains($0.id) }
+        let used = Set(fav.map(\.cat)), off: Set<String> = kind == .live ? hidden : [], own = hiddenCats, guarded = Parental.enabled
+        let blocked = Set(cats(kind).filter { c in
+            used.contains(c.id) && (own.contains(kind.rawValue + ":" + c.name) || (guarded && Parental.locked(kind, c.name)))
+        }.map(\.id))
+        return fav.filter { !blocked.contains($0.cat) && !off.contains("\(src)|\($0.id)") }
     }
 
     /// Länder der geladenen Listen: eigene zuerst (DE, AT, CH), dann nach Zahl der Sender
@@ -359,7 +368,7 @@ struct HomeTile: Identifiable {
 @MainActor
 enum HomeTiles {
     static let standard: Set<String> = ["continue", "favs", "football", "settings"]
-    static let all: [HomeTile] = [
+    private static let table: [HomeTile] = [
         HomeTile(id: "continue", icon: "resume", label: "WEITERSCHAUEN", route: .continueWatching),
         HomeTile(id: "favs", icon: "star", label: "FAVORITEN", route: .favorites),
         HomeTile(id: "football", icon: "ball", label: "SPORT", route: .football),
@@ -367,6 +376,8 @@ enum HomeTiles {
         HomeTile(id: "profiles", icon: "users", label: "PROFILE", route: .profiles),
         HomeTile(id: "settings", icon: "gear", label: "EINSTELLUNGEN", route: .settings)
     ]
+    /// „Profile“ gibt es erst ab zwei Profilen (wie auf Android)
+    static var all: [HomeTile] { table.filter { $0.id != "profiles" || Profiles.list.count > 1 } }
     private static var key: String { Profiles.currentId == "p0" ? "tv.homeTiles" : "tv.homeTiles." + Profiles.currentId }
     static var can: Bool { !Profiles.isKids }
     /// Eigene Auswahl oder nil (wie am Anfang)
@@ -377,7 +388,7 @@ enum HomeTiles {
             else { UserDefaults.standard.removeObject(forKey: key) }
         }
     }
-    static var current: Set<String> { (own ?? standard).union(["settings"]) }
+    static var current: Set<String> { (own ?? standard).union(["settings"]).intersection(all.map(\.id)) }
     static var label: String { own == nil ? "Standard" : "Eigene · \(current.count)" }
 }
 
@@ -422,7 +433,10 @@ struct HomeTilesScreen: View {
         return Button {
             if fixed { note = "„Einstellungen“ bleibt immer da, damit du alles wieder ändern kannst."; return }
             note = nil
-            if active { on.remove(t.id) } else {
+            if active {
+                on.remove(t.id)
+                if nav.lastFocus["home"] == t.id { nav.lastFocus["home"] = "settings" }
+            } else {
                 on.insert(t.id)
                 if t.id == "continue" && resume.list(source: store.sourceName).isEmpty { note = "„Weiterschauen“ erscheint, sobald du etwas angefangen hast." }
             }
@@ -441,29 +455,187 @@ struct HomeTilesScreen: View {
     }
 }
 
+// MARK: - Ausgeblendete Sender und Kategorien zusammen ansehen und zurückholen
+
+struct HiddenScreen: View {
+    @EnvironmentObject var store: TVStore
+    @EnvironmentObject var nav: Nav
+    @FocusState private var focus: String?
+    @State private var list: [Entry] = []
+
+    struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let sub: String
+        let isCat: Bool
+    }
+
+    private func off(_ e: Entry, _ chans: Set<String>, _ cats: Set<String>) -> Bool { (e.isCat ? cats : chans).contains(e.id) }
+
+    var body: some View {
+        let chans = store.hidden, cats = store.hiddenCats
+        let n = list.filter { off($0, chans, cats) }.count
+        return PickBox {
+            HStack {
+                Text("Ausgeblendet").font(UI.font(40, .bold)).foregroundColor(UI.text)
+                Spacer(minLength: 10)
+                if !list.isEmpty { Text(n == 0 ? "Alles wieder da" : "\(n) ausgeblendet").font(UI.font(27, .bold)).foregroundColor(UI.gold) }
+            }
+            Text(list.isEmpty ? "Du hast nichts ausgeblendet." : "Drück auf einen Eintrag, um ihn wieder zu zeigen.")
+                .font(UI.font(26)).foregroundColor(UI.gold2).padding(.top, 8).padding(.bottom, 10)
+            if !list.isEmpty {
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(412), spacing: 22), count: 3), alignment: .leading, spacing: 20) {
+                        ForEach(list) { e in cell(e, off(e, chans, cats)) }
+                    }
+                    .padding(.vertical, 18).padding(.horizontal, 6)
+                }
+                .frame(height: CGFloat(min(5, max(1, (list.count + 2) / 3))) * 112 + 16)
+                .focusSection()
+            }
+            HStack(spacing: 18) {
+                pickButton("Fertig", gold: true) { nav.pop() }.remoteFocused($focus, equals: "ok")
+                if !list.isEmpty { pickButton("Alle wieder zeigen", gold: false) { store.unhideAll() }.remoteFocused($focus, equals: "alle") }
+                Spacer(minLength: 10)
+            }
+            .padding(.top, 14)
+            .focusSection()
+            Text("Ausblenden: auf einem Sender oder links auf einer Kategorie lange drücken.")
+                .font(UI.font(21)).foregroundColor(UI.muted).padding(.top, 20)
+        }
+        .frame(width: 1920, height: 1080)
+        .defaultFocus($focus, "ok")
+        .onAppear {
+            load()
+            let f = list.first.map { "hd-" + $0.id } ?? "ok"
+            DispatchQueue.main.async { focus = f }
+        }
+    }
+
+    private func load() {
+        var out: [Entry] = []
+        for k in store.hiddenCats.sorted() {
+            guard let i = k.firstIndex(of: ":") else { continue }
+            let kind = String(k[..<i])
+            out.append(Entry(id: k, name: String(k[k.index(after: i)...]),
+                             sub: "Kategorie · " + (kind == "live" ? "Live TV" : kind == "movie" ? "Filme" : "Serien"), isCat: true))
+        }
+        let pre = store.sourceName + "|"
+        let mine = store.hidden.filter { $0.hasPrefix(pre) }
+        if !mine.isEmpty {
+            var names: [String: String] = [:]
+            for it in store.live where mine.contains(pre + String(it.id)) { names[pre + String(it.id)] = it.name }
+            out += mine.map { Entry(id: $0, name: names[$0] ?? "Nicht mehr in der Liste", sub: "Sender", isCat: false) }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        list = out
+    }
+
+    private func cell(_ e: Entry, _ isOff: Bool) -> some View {
+        Button {
+            if e.isCat { store.setCatHidden(e.id, !isOff) } else { store.setHidden(e.id, !isOff) }
+        } label: {
+            HStack(spacing: 16) {
+                Icon(isOff ? "eyeoff" : "eye", 32).foregroundColor(isOff ? UI.gold : UI.muted)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(e.name).font(UI.font(25, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(isOff ? e.sub : "wird wieder gezeigt").font(UI.font(19)).foregroundColor(UI.text.opacity(0.75)).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 20).frame(width: 412, height: 92)
+        }
+        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 14)), normal: Color(rgb: 0x101013), focusFill: UI.tan(0.4),
+                               border: isOff ? UI.gold2 : .white.opacity(0.2), borderWidth: 2))
+        .remoteFocused($focus, equals: "hd-" + e.id)
+    }
+}
+
+// MARK: - Eigene Farbe einstellen (vorher drei Zeilen mitten in den Einstellungen)
+
+struct OwnColorScreen: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var resume: ResumeBook
+    @AppStorage("tv.themeH") private var hue = 40.0
+    @AppStorage("tv.themeS") private var sat = 1.0
+    @AppStorage("tv.themeL") private var lum = 1.0
+    @FocusState private var focus: String?
+
+    var body: some View {
+        PickBox {
+            Text("Eigene Farbe").font(UI.font(40, .bold)).foregroundColor(UI.text)
+            Text("Jeder Druck geht einen Schritt weiter, am Ende wieder von vorn. Die App färbt sich sofort um.")
+                .font(UI.font(26)).foregroundColor(UI.gold2).padding(.top, 8).padding(.bottom, 28)
+            VStack(spacing: 18) {
+                line("h", "Farbton", "\(Int(hue))°") { hue = hue >= 340 ? 0 : hue + 20 }
+                line("s", "Kräftigkeit", "\(Int((sat * 100).rounded())) %") { sat = next(sat, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]) }
+                line("l", "Helligkeit", "\(Int((lum * 100).rounded())) %") { lum = next(lum, [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3]) }
+            }
+            .focusSection()
+            HStack(spacing: 18) {
+                pickButton("Fertig", gold: true) { nav.pop() }.remoteFocused($focus, equals: "ok")
+                Spacer(minLength: 10)
+            }
+            .padding(.top, 30)
+            .focusSection()
+        }
+        .frame(width: 1920, height: 1080)
+        .defaultFocus($focus, "h")
+        .onAppear { DispatchQueue.main.async { focus = "h" } }
+    }
+
+    private func next(_ v: Double, _ st: [Double]) -> Double { st.first { $0 > v + 0.01 } ?? st[0] }
+
+    private func line(_ key: String, _ title: String, _ value: String, _ act: @escaping () -> Void) -> some View {
+        Button { act(); resume.lookChanged() } label: {
+            HStack(spacing: 18) {
+                Icon("drop", 32).foregroundColor(UI.gold)
+                Text(title).font(UI.font(28, .bold))
+                Spacer(minLength: 10)
+                Text(value).font(UI.font(27, .bold)).foregroundColor(UI.gold)
+            }
+            .padding(.horizontal, 28).frame(width: 1304, height: 84)
+        }
+        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 14)), normal: Color(rgb: 0x101013), focusFill: UI.tan(0.4),
+                               border: .white.opacity(0.2), borderWidth: 2))
+        .remoteFocused($focus, equals: key)
+    }
+}
+
 // MARK: - Lange drücken auf einen Knopf (ohne das Menü des Systems)
 
 /// Wie GoldStyle, meldet aber zusätzlich, wenn der Knopf länger gehalten wird
 struct HoldGoldStyle: ButtonStyle {
     let base: GoldStyle
-    let onHold: () -> Void
+    let onPress: () -> Void         // Knopf geht runter
+    let onLong: () -> Void          // lange genug gehalten
+    let onRelease: () -> Void       // nach langem Halten losgelassen (erst dann ein Fenster öffnen, sonst drückt das Loslassen dort etwas)
     func makeBody(configuration: Configuration) -> some View {
-        base.makeBody(configuration: configuration).modifier(HoldWatch(pressed: configuration.isPressed, onHold: onHold))
+        base.makeBody(configuration: configuration)
+            .modifier(HoldWatch(pressed: configuration.isPressed, onPress: onPress, onLong: onLong, onRelease: onRelease))
     }
 }
 
 private struct HoldWatch: ViewModifier {
     let pressed: Bool
-    let onHold: () -> Void
+    let onPress: () -> Void
+    let onLong: () -> Void
+    let onRelease: () -> Void
     @State private var task: Task<Void, Never>?
+    @State private var long = false
     func body(content: Content) -> some View {
         content
             .onChange(of: pressed) { _, p in
                 task?.cancel(); task = nil
-                guard p else { return }
+                guard p else {
+                    if long { long = false; onRelease() }
+                    return
+                }
+                long = false
+                onPress()
                 task = Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 650_000_000)
-                    if !Task.isCancelled { onHold() }
+                    if !Task.isCancelled { long = true; onLong() }
                 }
             }
             .onDisappear { task?.cancel(); task = nil }

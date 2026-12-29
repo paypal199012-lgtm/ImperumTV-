@@ -226,7 +226,34 @@ final class TVStore: ObservableObject {
         var h = hidden; h.insert("\(sourceName)|\(it.id)")
         UserDefaults.standard.set(Array(h), forKey: hiddenKey); unlockTick += 1
     }
-    func unhideAll() { UserDefaults.standard.set([String](), forKey: hiddenKey); unlockTick += 1 }
+    func setHidden(_ key: String, _ off: Bool) {
+        var h = hidden
+        if off { h.insert(key) } else { h.remove(key) }
+        UserDefaults.standard.set(Array(h), forKey: hiddenKey); unlockTick += 1
+    }
+    func unhideAll() {
+        UserDefaults.standard.set([String](), forKey: hiddenKey)
+        UserDefaults.standard.set([String](), forKey: hiddenCatsKey)
+        landGen += 1; unlockTick += 1
+    }
+
+    // Ausgeblendete Kategorien („live:DE | Nachrichten“) – nach Namen, damit sie nach dem Aktualisieren noch passen
+    private var hiddenCatsKey: String { Profiles.currentId == "p0" ? "tv.hiddenCats" : "tv.hiddenCats." + Profiles.currentId }
+    var hiddenCats: Set<String> { Set(UserDefaults.standard.stringArray(forKey: hiddenCatsKey) ?? []) }
+    func setCatHidden(_ key: String, _ off: Bool) {
+        var h = hiddenCats
+        if off { h.insert(key) } else { h.remove(key) }
+        UserDefaults.standard.set(Array(h), forKey: hiddenCatsKey)
+        landGen += 1; unlockTick += 1
+    }
+    func hideCat(_ kind: MediaKind, _ c: TVCat) { setCatHidden(kind.rawValue + ":" + c.name, true) }
+    /// Kategorien ausblenden (nicht im Kinderprofil)
+    var canHideCats: Bool { !Profiles.isKids }
+    var hiddenLabel: String {
+        let pre = sourceName + "|"
+        let n = hidden.filter { $0.hasPrefix(pre) }.count + hiddenCats.count
+        return n == 0 ? "Keine" : "\(n)"
+    }
 
     // MARK: Kindersicherung
 

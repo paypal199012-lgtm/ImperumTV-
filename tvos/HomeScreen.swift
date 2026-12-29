@@ -95,7 +95,7 @@ struct HomeScreen: View {
     }
 
     private func tile(_ key: String, _ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button { if held { held = false } else { action() } } label: {
+        Button { if !held { action() } } label: {
             VStack(spacing: 0) {
                 Icon(icon, 46).padding(.top, 20)
                 Text(label).font(UI.font(21, .bold)).tracking(0.5).padding(.top, 10)
@@ -104,11 +104,8 @@ struct HomeScreen: View {
             .frame(width: 204, height: 126)
         }
         .buttonStyle(HoldGoldStyle(base: GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous)), normal: .black.opacity(0.45),
-                                                   focusFill: UI.tan(0.38), border: .white.opacity(0.5), borderWidth: 2)) {
-            guard HomeTiles.can else { return }
-            held = true
-            nav.push(.homeTiles)
-        })
+                                                   focusFill: UI.tan(0.38), border: .white.opacity(0.5), borderWidth: 2),
+                                   onPress: { held = false }, onLong: { held = HomeTiles.can }, onRelease: { if HomeTiles.can { nav.push(.homeTiles) } }))
         .remoteFocused($focus, equals: key)
     }
 }

@@ -105,6 +105,11 @@ struct LiveScreen: View {
                                active: cat == c.id) { cat = c.id; if store.catLocked(.live, c.id) { askPin = true } }
                             .remoteFocused($focus, equals: .cat(c.id))
                             .id("cat-" + c.id)
+                            .contextMenu {
+                                if store.canHideCats {
+                                    Button("Kategorie ausblenden", role: .destructive) { if cat == c.id { cat = "all" }; store.hideCat(.live, c) }
+                                }
+                            }
                     }
                 }
                 .padding(.vertical, 20).padding(.horizontal, 10)
