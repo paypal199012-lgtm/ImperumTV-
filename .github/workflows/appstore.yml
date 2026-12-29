@@ -42,6 +42,7 @@ jobs:
         • Neuer Start-Bildschirm: In drei Schritten zu deiner eigenen Wiedergabeliste – „Website öffnen“ mit einem Tipp, Gerätedaten werden automatisch übernommen.
         • Klarer erklärt: ImperumTV ist ein Player für deine eigene Liste (Link oder Zugang mit Server, Benutzername und Passwort).
         • Mac, iPad und iPhone: Filme und Serien mit Maus oder Finger direkt auf der Leiste spulen – klicken springt an die Stelle, ziehen zeigt das Ziel.
+        • Mac: Der Mauszeiger verschwindet beim Schauen nach drei Sekunden und kommt beim Bewegen sofort zurück.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4

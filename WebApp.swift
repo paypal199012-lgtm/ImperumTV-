@@ -159,6 +159,18 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.js("try{window.dispatchEvent(new Event('resize'))}catch(e){}") }
     }
 
+    /// Mac: Mauszeiger ausblenden, bis die Maus wieder bewegt wird (die Oberfläche meldet sich, wenn er beim Schauen 3 s ruht).
+    /// macOS blendet ihn beim ersten Bewegen selbst wieder ein – kein Gegenstück nötig, er kann nicht verschwunden bleiben.
+    /// NSCursor gehört zu AppKit: in der iPad-App nur zur Laufzeit erreichbar, auf iPhone/iPad gibt es die Klasse nicht.
+    private func hideMacPointer() {
+        guard ProcessInfo.processInfo.isiOSAppOnMac, UIApplication.shared.applicationState == .active,
+              let cursor: AnyClass = NSClassFromString("NSCursor") else { return }
+        let sel = NSSelectorFromString("setHiddenUntilMouseMoves:")
+        guard let m = class_getClassMethod(cursor, sel) else { return }
+        typealias Fn = @convention(c) (AnyClass, Selector, ObjCBool) -> Void
+        unsafeBitCast(method_getImplementation(m), to: Fn.self)(cursor, sel, true)
+    }
+
     /// Fläche für die Oberfläche: links/rechts nicht unter die Notch bzw. die runden Ecken
     private var contentArea: CGRect {
         let i = view.safeAreaInsets
@@ -267,6 +279,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
                 self?.js("window.__helpFrame && window.__helpFrame(" + Self.jsString(b64 ?? "") + ")")
             }
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = (a.first as? Bool) ?? true
+        case "hidePointer": hideMacPointer()
         case "openUrl": if let u = URL(string: s(0)) { UIApplication.shared.open(u) }
         case "liveCatchUp": player.catchUpLive()
         case "setVolume": player.setVolume(Float(max(0, min(1, d(0)))))
@@ -474,6 +487,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             syncMeta: function () { return S.syncMeta || ''; },
             videoFrame: function (w, q) { post('videoFrame', [w, q]); },
             keepAwake: P('keepAwake'),
+            hidePointer: P('hidePointer'),
             openUrl: P('openUrl'),
             liveBehindMs: function () { return S.lb || 0; },
             liveCatchUp: function () { if (!(S.lb > 0)) return false; S.lb = 0; post('liveCatchUp'); return true; },

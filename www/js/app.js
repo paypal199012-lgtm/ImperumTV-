@@ -19567,6 +19567,7 @@
         if (AB && AB.deviceMacKey) { document.body.classList.add('ios'); IosBack.init(); }
         // Mac (iPad-App auf dem Mac): Maus statt Finger – normale Größe statt der großen iPhone-Zeilen
         try { if (AB && AB.isMac && AB.isMac()) document.body.classList.add('mac'); } catch (eMac) { /* egal */ }
+        MacPointer.start();
         // Android/Fire TV: sparsamere Effekte (schwache Grafikchips)
         if (AB) document.body.classList.add('lowfx');
 
@@ -19733,6 +19734,34 @@
         });
     }
 
+    /**
+     * Mac: Mauszeiger beim Schauen ausblenden (Sender, Film, Multi-View), wenn er 3 Sekunden ruht – wie bei anderen Video-Playern.
+     * Sobald die Maus bewegt wird, zeigt macOS den Zeiger von selbst wieder; er kann also nie „verloren“ gehen.
+     */
+    var MacPointer = {
+        IDLE: 3000, AGAIN: 5000, last: 0, sent: 0,
+        moved: function () { MacPointer.last = Date.now(); MacPointer.sent = 0; },
+        watching: function () {
+            var t = Nav.top();
+            return !Modal.node && !!t && (t instanceof MultiViewScreen || (t instanceof PlayerScreen && !t.zapOpen));
+        },
+        tick: function () {
+            try {
+                if (!MacPointer.watching()) { MacPointer.last = Date.now(); MacPointer.sent = 0; return; }   // Menüs und Fenster: Maus bleibt
+                var now = Date.now();
+                if (now - MacPointer.last < MacPointer.IDLE || now - MacPointer.sent < MacPointer.AGAIN) return;
+                MacPointer.sent = now;
+                AB.hidePointer();
+            } catch (e) { /* egal */ }
+        },
+        start: function () {
+            try { if (!(AB && AB.isMac && AB.isMac() && AB.hidePointer)) return; } catch (e) { return; }
+            this.last = Date.now();
+            ['pointermove', 'pointerdown', 'wheel'].forEach(function (n) { document.addEventListener(n, MacPointer.moved, { capture: true, passive: true }); });
+            setInterval(this.tick, 500);
+        }
+    };
+
     // Nur für automatische Tests im Browser
     // Die Oberfläche darf nie seitlich/vertikal verschoben stehen bleiben (manche Sticks scrollen Seite, Bühne oder #app
     // von selbst, z. B. wenn ein Effekt kurz über den Rand ragt) – sofort zurücksetzen
@@ -19772,7 +19801,7 @@
     }
     window.__pressFx = pressFx;                 // Android reicht Tasten direkt weiter (kein keydown)
     document.addEventListener('keydown', function (e) { if ((e.keyCode || e.which) === 13) pressFx(); }, true);
-    window.ImperumTV = { Football: Football, VodPlayer: VodPlayer, OVpn: OVpn, NewEps: NewEps, Seen: Seen, Report: Report, Epg: Epg, Parser: Parser, Sync: Sync, Resume: Resume, Parental: Parental, Updater: Updater,  Nav: Nav, Focus: Focus, Data: Data, Player: Player, KEY: KEY, Device: Device, Remote: Remote, License: License, Clock: Clock, NetTestScreen: NetTestScreen, Lite: Lite, Glide: Glide, Busy: Busy, Metrics: Metrics, Free: Free, Api: Api, M3U: M3U, UpdateLock: UpdateLock, StateSync: StateSync, FavSync: FavSync, Storage: Storage, TimeFix: TimeFix, EpgShift: EpgShift, Help: Help };
+    window.ImperumTV = { MacPointer: MacPointer, Football: Football, VodPlayer: VodPlayer, OVpn: OVpn, NewEps: NewEps, Seen: Seen, Report: Report, Epg: Epg, Parser: Parser, Sync: Sync, Resume: Resume, Parental: Parental, Updater: Updater,  Nav: Nav, Focus: Focus, Data: Data, Player: Player, KEY: KEY, Device: Device, Remote: Remote, License: License, Clock: Clock, NetTestScreen: NetTestScreen, Lite: Lite, Glide: Glide, Busy: Busy, Metrics: Metrics, Free: Free, Api: Api, M3U: M3U, UpdateLock: UpdateLock, StateSync: StateSync, FavSync: FavSync, Storage: Storage, TimeFix: TimeFix, EpgShift: EpgShift, Help: Help };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
