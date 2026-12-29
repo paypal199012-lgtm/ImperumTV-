@@ -34,7 +34,7 @@ on:
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: macos-15-intel   # sind die Intel-Rechner nicht verfügbar: macos-26
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
       APP_VERSION: '1.25'            # neue App-Store-Version: bei jedem Einreichen erhöhen
