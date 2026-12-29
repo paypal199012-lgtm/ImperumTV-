@@ -58,7 +58,7 @@ struct LiveScreen: View {
         var l: [TVItem]
         switch cat {
         case "all": l = store.visible(.live)
-        case "fav": l = store.visible(.live).filter { store.isFav($0, .live) }
+        case "fav": l = store.favItems(.live)
         default: l = store.catLocked(.live, cat) ? [] : store.visible(.live).filter { $0.cat == cat }
         }
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -98,7 +98,7 @@ struct LiveScreen: View {
                         .remoteFocused($focus, equals: .search)
                     CatRow(name: "☰ Alle", count: store.visible(.live).count, active: cat == "all") { cat = "all" }
                         .remoteFocused($focus, equals: .cat("all"))
-                    CatRow(name: "★ Favoriten", count: store.live.filter { store.isFav($0, .live) }.count, active: cat == "fav") { cat = "fav" }
+                    CatRow(name: "★ Favoriten", count: store.favItems(.live).count, active: cat == "fav") { cat = "fav" }
                         .remoteFocused($focus, equals: .cat("fav"))
                     ForEach(store.visibleCats(.live)) { c in
                         CatRow(name: (store.catLocked(.live, c.id) ? "🔒 " : "") + c.name, count: store.live.lazy.filter { $0.cat == c.id }.count,

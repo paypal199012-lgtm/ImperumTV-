@@ -50,7 +50,7 @@ struct EpgScreen: View {
         var l: [TVItem]
         switch cat {
         case "all": l = store.visible(.live)
-        case "fav": l = store.visible(.live).filter { store.isFav($0, .live) }
+        case "fav": l = store.favItems(.live)
         default: l = store.catLocked(.live, cat) ? [] : store.live.filter { $0.cat == cat }
         }
         if onlyWithProgram { l = l.filter { !(epg[$0.id]?.isEmpty ?? false) } }

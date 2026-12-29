@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, homeTiles
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -185,6 +185,8 @@ struct RootView: View {
         case .chat: ChatScreen()
         case .catchup(let ch): CatchupScreen(channel: ch)
         case .account: AccountScreen()
+        case .lands: LandsScreen()
+        case .homeTiles: HomeTilesScreen()
         }
     }
 
@@ -226,6 +228,12 @@ struct RootView: View {
         case "playlists": nav.reset(.playlists)
         case "account": nav.reset(.home); nav.push(.settings); nav.push(.account)
         case "settings": nav.reset(.home); nav.push(.settings)
+        case "guide": nav.reset(.home); nav.push(.settings); nav.push(.guide)
+        case "lands": store.lands = []; nav.reset(.home); nav.push(.settings); nav.push(.lands)
+        case "landsan": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.settings); nav.push(.lands)
+        case "landslive": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.live)
+        case "hometiles": HomeTiles.own = nil; nav.reset(.home); nav.push(.homeTiles)
+        case "homeown": HomeTiles.own = ["favs", "search", "profiles", "settings"]; nav.reset(.home); nav.push(.settings); nav.pop()
         case "backup": nav.reset(.home); nav.push(.settings); nav.push(.backup)
         case "backupchoose": nav.reset(.home); nav.push(.settings); Backup.shared.testChoice()
         case "backupqr": nav.reset(.home); nav.push(.settings); nav.push(.backup)

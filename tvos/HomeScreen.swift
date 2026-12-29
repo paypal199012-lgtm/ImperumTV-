@@ -5,6 +5,14 @@ struct HomeScreen: View {
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var resume: ResumeBook
     @FocusState private var focus: String?
+    /// Kachel wurde lange gedrückt: das Loslassen soll sie nicht zusätzlich öffnen
+    @State private var held = false
+
+    private var tiles: [HomeTile] {
+        let on = HomeTiles.current
+        let hasResume = !resume.list(source: store.sourceName).isEmpty
+        return HomeTiles.all.filter { on.contains($0.id) && ($0.id != "continue" || hasResume) }
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -30,12 +38,8 @@ struct HomeScreen: View {
             .place(0, 330, 1920, 346, alignment: .center)
 
             HStack(spacing: 20) {
-                if !resume.list(source: store.sourceName).isEmpty {
-                    tile("continue", "resume", "WEITERSCHAUEN") { nav.push(.continueWatching) }
-                }
-                tile("favs", "star", "FAVORITEN") { nav.push(.favorites) }
-                tile("football", "ball", "SPORT") { nav.push(.football) }
-                tile("settings", "gear", "EINSTELLUNGEN") { nav.push(.settings) }
+                // welche Kacheln: wählbar mit langem Drücken oder in den Einstellungen (je Profil)
+                ForEach(tiles) { t in tile(t.id, t.icon, t.label) { nav.push(t.route) } }
             }
             .place(0, 771, 1920, 126, alignment: .center)
 
@@ -91,7 +95,7 @@ struct HomeScreen: View {
     }
 
     private func tile(_ key: String, _ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button { if held { held = false } else { action() } } label: {
             VStack(spacing: 0) {
                 Icon(icon, 46).padding(.top, 20)
                 Text(label).font(UI.font(21, .bold)).tracking(0.5).padding(.top, 10)
@@ -99,8 +103,12 @@ struct HomeScreen: View {
             }
             .frame(width: 204, height: 126)
         }
-        .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous)), normal: .black.opacity(0.45),
-                               focusFill: UI.tan(0.38), border: .white.opacity(0.5), borderWidth: 2))
+        .buttonStyle(HoldGoldStyle(base: GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous)), normal: .black.opacity(0.45),
+                                                   focusFill: UI.tan(0.38), border: .white.opacity(0.5), borderWidth: 2)) {
+            guard HomeTiles.can else { return }
+            held = true
+            nav.push(.homeTiles)
+        })
         .remoteFocused($focus, equals: key)
     }
 }

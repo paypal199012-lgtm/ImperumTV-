@@ -55,6 +55,12 @@ enum DemoData {
         TVItem(id: 12, name: "Demo 1 · Big Buck Bunny HD", cat: "1", art: .demo("Big Buck Bunny", 0x3f7d3a)),
         TVItem(id: 13, name: "Demo 1 · Big Buck Bunny 4K RAW", cat: "1", art: .demo("Big Buck Bunny", 0x3f7d3a))
     ]
+    /// Nur für den Simulator-Test „lands“: Kategorien aus vielen Ländern
+    static let landCats: [TVCat] = ["US | News", "UK | Kids", "FR | Cinéma", "DE | Nachrichten", "DE | Kinder", "Österreich Regional", "TR | Haber", "[IT] Cinema", "ES | Noticias", "PL | Filmy", "NL | Nieuws", "EX-YU | Filmovi", "FRENCH OPEN", "Dokumentation"]
+        .enumerated().map { TVCat(id: "l\($0.offset)", name: $0.element) }
+    static let landLive: [TVItem] = landCats.enumerated().flatMap { i, c in
+        (1...(3 + i % 5)).map { n in TVItem(id: 5000 + i * 100 + n, name: "\(c.name) \(n)", cat: c.id, art: .demo(c.name, 0x3f5f7a)) }
+    }
     static let liveURLs: [Int: String] = [
         11: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
         12: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
@@ -138,12 +144,12 @@ final class TVStore: ObservableObject {
     @Published var source: Source = .none {
         didSet { GenreBook.shared.use(sourceName); mergeCache = [:]; mergeTagCache = [:] }
     }
-    @Published var liveCats: [TVCat] = []
-    @Published var live: [TVItem] = []
-    @Published var vodCats: [TVCat] = []
-    @Published var vod: [TVItem] = []
-    @Published var seriesCats: [TVCat] = []
-    @Published var series: [TVItem] = []
+    @Published var liveCats: [TVCat] = [] { didSet { landGen += 1 } }
+    @Published var live: [TVItem] = [] { didSet { landGen += 1 } }
+    @Published var vodCats: [TVCat] = [] { didSet { landGen += 1 } }
+    @Published var vod: [TVItem] = [] { didSet { landGen += 1 } }
+    @Published var seriesCats: [TVCat] = [] { didSet { landGen += 1 } }
+    @Published var series: [TVItem] = [] { didSet { landGen += 1 } }
     @Published var loading = false
     /// Wann die Listen zuletzt komplett frisch geladen wurden („Stand … Uhr“ beim Knopf Aktualisieren)
     @Published var freshAt: Date? = {
@@ -170,6 +176,13 @@ final class TVStore: ObservableObject {
 
     /// Serien mit neuen Folgen (seit dem letzten Öffnen)
     @Published var newEpisodes: Set<Int> = []
+    /// Gewählte Länder (leer = alle), siehe TVLand.swift
+    @Published var lands: [String] = (UserDefaults.standard.stringArray(forKey: "tv.lands") ?? []) {
+        didSet { UserDefaults.standard.set(lands, forKey: "tv.lands"); unlockTick += 1 }
+    }
+    /// Zählt jede neue Liste (für die gemerkten gefilterten Listen)
+    var landGen = 0
+    var landMemo: [MediaKind: (key: String, hidden: Set<String>, items: [TVItem])] = [:]
     /// ändert sich beim Entsperren der Kindersicherung (Listen neu zeichnen)
     @Published var unlockTick = 0
     private var favKeyName: String { Profiles.currentId == "p0" ? "tv.favs" : "tv.favs." + Profiles.currentId }
@@ -223,8 +236,10 @@ final class TVStore: ObservableObject {
 
     /// Kategorien ohne die im Kinderprofil versteckten
     func visibleCats(_ kind: MediaKind) -> [TVCat] {
-        guard Parental.enabled else { return cats(kind) }
-        return cats(kind).filter { !Profiles.isKids || !Parental.protected(kind, $0.name) }
+        let off = landHidden(kind)
+        let list = off.isEmpty ? cats(kind) : cats(kind).filter { !off.contains($0.id) }
+        guard Parental.enabled else { return list }
+        return list.filter { !Profiles.isKids || !Parental.protected(kind, $0.name) }
     }
 
     /// Einträge ohne gesperrte Kategorien
@@ -233,7 +248,7 @@ final class TVStore: ObservableObject {
             let h = hidden
             if !h.isEmpty {
                 let src = sourceName
-                let base = Parental.enabled ? visibleLocked(kind) : items(kind)
+                let base = visibleLocked(kind)
                 return base.filter { !h.contains("\(src)|\($0.id)") }
             }
         }
@@ -241,10 +256,10 @@ final class TVStore: ObservableObject {
     }
 
     private func visibleLocked(_ kind: MediaKind) -> [TVItem] {
-        guard Parental.enabled else { return items(kind) }
+        guard Parental.enabled else { return landItems(kind) }
         let blocked = Set(cats(kind).filter { Parental.locked(kind, $0.name) }.map(\.id))
-        if blocked.isEmpty { return items(kind) }
-        return items(kind).filter { !blocked.contains($0.cat) }
+        if blocked.isEmpty { return landItems(kind) }
+        return landItems(kind).filter { !blocked.contains($0.cat) }
     }
 
     func unlock() {
@@ -329,6 +344,7 @@ final class TVStore: ObservableObject {
         seriesCats = DemoData.seriesCats
         series = DemoData.series.map { var m = $0; m.g = GenreMask.mask("Animation"); return m }
         if Self.env["IMPTV_SCREEN"] == "merge" { live = DemoData.live + DemoData.mergeTest }
+        if let s = Self.env["IMPTV_SCREEN"], s.hasPrefix("lands") { liveCats = DemoData.landCats; live = DemoData.landLive }
         expiry = nil
     }
 

@@ -28,7 +28,7 @@ final class Backup: ObservableObject {
     ]
     private static let settingsKeys: Set<String> = [
         "tv.theme", "tv.themeH", "tv.themeS", "tv.themeL", "tv.clock", "tv.autonext", "tv.intro", "tv.netq", "tv.liveExt", "tv.gravity", "tv.liveEngine", "tv.vodEngine", "tv.clickZap",
-        "tv.autoAlt", "tv.altWait", "tv.buffer", "tv.mergeCh", "tv.mergePref", "tv.mergeOff", "tv.genreScan"
+        "tv.autoAlt", "tv.altWait", "tv.buffer", "tv.mergeCh", "tv.mergePref", "tv.mergeOff", "tv.genreScan", "tv.lands"
     ]
 
     @Published var missing = false
@@ -84,7 +84,7 @@ final class Backup: ObservableObject {
         if base("tv.resume") { return "resume" }
         if base("tv.seen") { return "seen" }
         if k == "tv.pinCats" || k == "tv.pinAdult" || base("tv.hidden") { return "parental" }
-        if settingsKeys.contains(k) { return "settings" }
+        if settingsKeys.contains(k) || base("tv.homeTiles") { return "settings" }
         return nil
     }
 

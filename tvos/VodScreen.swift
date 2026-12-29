@@ -88,7 +88,7 @@ struct VodScreen: View {
         var l: [TVItem]
         switch cat {
         case "all": l = all
-        case "fav": l = all.filter { store.isFav($0, kind) }
+        case "fav": l = store.favItems(kind)
         case "resume": let s = started; l = all.filter { s.contains($0.id) }
         case "seen": l = all.filter { resume.isSeen(src, movie: $0.id) }
         case "unseen": l = all.filter { !resume.isSeen(src, movie: $0.id) }

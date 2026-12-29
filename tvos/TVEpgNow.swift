@@ -43,7 +43,7 @@ struct EpgNowScreen: View {
         _ = store.unlockTick
         switch cat {
         case "all": return store.visible(.live)
-        case "fav": return store.visible(.live).filter { store.isFav($0, .live) }
+        case "fav": return store.favItems(.live)
         default: return store.catLocked(.live, cat) ? [] : store.visible(.live).filter { $0.cat == cat }
         }
     }

@@ -256,6 +256,10 @@ struct SettingsScreen: View {
                     row("tv", "Vollbild: Wischen", clickZap ? "Aus · nur Drücken" : "Schaltet um") { clickZap.toggle(); TVRemote.clickOnly = clickZap }
                 }
                 section("clock", "Anzeige & Familie") {
+                    Group {
+                        row("globe", "Länder", store.landLabel) { nav.push(.lands) }
+                        if HomeTiles.can { row("grid", "Kacheln auf der Startseite", HomeTiles.label) { nav.push(.homeTiles) } }
+                    }
                     row("list", "Genres sammeln", genres.status) {
                         genres.on.toggle()
                         show(genres.on ? "Die App holt im Hintergrund die Genres aller Filme (eine Abfrage pro Sekunde)" : "Genres sammeln: aus")
@@ -389,15 +393,16 @@ struct SettingsScreen: View {
     // MARK: Spalten
 
     private func section<C: View>(_ icon: String, _ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // flach genug, dass 11 Zeilen ohne Scrollen passen
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 12) {
-                Icon(icon, 26)
+                Icon(icon, 24)
                 Text(title.uppercased()).font(UI.font(22, .heavy)).tracking(3)
             }
-            .foregroundColor(UI.gold2).padding(.leading, 12).padding(.bottom, 4)
+            .foregroundColor(UI.gold2).padding(.leading, 12).padding(.bottom, 2)
             content()
         }
-        .padding(14)
+        .padding(.horizontal, 14).padding(.vertical, 11)
         .frame(width: 573, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 18).fill(.black.opacity(0.22)))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.08), lineWidth: 1.5))
@@ -408,11 +413,11 @@ struct SettingsScreen: View {
         Button(action: action) {
             HStack(spacing: 16) {
                 Icon(icon, 26).foregroundColor(UI.gold)
-                Text(title).font(UI.font(26, .bold)).lineLimit(1)
+                Text(title).font(UI.font(24, .bold)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(value).font(UI.font(22)).foregroundColor(UI.text.opacity(0.8)).lineLimit(1)
+                Text(value).font(UI.font(21)).foregroundColor(UI.text.opacity(0.8)).lineLimit(1)
             }
-            .padding(.horizontal, 20).frame(width: 545, height: 56)
+            .padding(.horizontal, 20).frame(width: 545, height: 45)
         }
         .buttonStyle(GoldStyle(shape: AnyShape(RoundedRectangle(cornerRadius: 10)), normal: .black.opacity(0.3), focusFill: UI.tan(0.3)))
         .remoteFocused($focus, equals: title)
