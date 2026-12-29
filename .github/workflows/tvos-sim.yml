@@ -27,7 +27,13 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-      - run: brew install xcodegen
+      - name: XcodeGen laden (fertiges Programm; brew baut es auf manchen Rechnern erst minutenlang selbst)
+        run: |
+          if curl -fsSL --retry 3 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip && unzip -q /tmp/xcodegen.zip -d /tmp/xg && /tmp/xg/xcodegen/bin/xcodegen --version; then
+            echo "/tmp/xg/xcodegen/bin" >> "$GITHUB_PATH"
+          else
+            brew install xcodegen
+          fi
       - name: Projekt erzeugen
         run: cd tvos && xcodegen generate && pod install
       - name: Für den Apple-TV-Simulator bauen
