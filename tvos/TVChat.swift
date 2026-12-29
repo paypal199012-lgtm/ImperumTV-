@@ -105,9 +105,10 @@ final class SupportChat: ObservableObject {
     }
 
     /// Handy-Seite mit demselben Chat. Der Zugang steht hinter dem # und landet in keinem Server-Protokoll.
-    var phoneLink: String {
-        let mac = String(ids.mac.lowercased().filter { "0123456789abcdef".contains($0) })
-        return RemoteConfig.website + "chat#m=" + mac + "&k=" + ids.key.trimmingCharacters(in: .whitespaces) + "&l=de&a=1"
+    /// Nie beim Zeichnen `ids` benutzen: DeviceIdentity.load() speichert dabei und löst sofort neues Zeichnen aus (Endlosschleife).
+    static func phoneLink(mac: String, key: String) -> String {
+        let hex = String(mac.lowercased().filter { "0123456789abcdef".contains($0) })
+        return RemoteConfig.website + "chat#m=" + hex + "&k=" + key.trimmingCharacters(in: .whitespaces) + "&l=de&a=1"
     }
 
     /// Passende fertige Antworten zur letzten Nachricht vom Support
@@ -171,6 +172,7 @@ struct ChatScreen: View {
     @State private var note: String?
     @State private var thanks: String?
     @State private var listH: CGFloat = 200
+    @State private var qr: UIImage?              // einmal erzeugen, nicht bei jedem Zeichnen
     @FocusState private var focus: String?
 
     private var last: ChatMsg? { chat.msgs.last }
@@ -208,7 +210,9 @@ struct ChatScreen: View {
         .frame(width: 1920, height: 1080)
         .onAppear {
             chat.open = true; chat.banner = nil; openedAt = Date()
+            if qr == nil { qr = QRCodeView.make(SupportChat.phoneLink(mac: store.device.mac, key: store.device.key)) }
             decide(); aim()
+            if TVStore.testMode, TVStore.env["IMPTV_SCREEN"] == "chatschreiben" { go(.write); return }
             Task { await chat.poll(markRead: true); if !chosen { decide(); aim() } }
         }
         .onDisappear { chat.open = false }
@@ -356,7 +360,10 @@ struct ChatScreen: View {
 
     private var phone: some View {
         VStack(spacing: 0) {
-            QRCodeView(text: chat.phoneLink).padding(16).frame(width: 264, height: 264)
+            Group {
+                if let q = qr { Image(uiImage: q).interpolation(.none).resizable().scaledToFit() } else { Color.white }
+            }
+            .padding(16).frame(width: 264, height: 264)
                 .background(RoundedRectangle(cornerRadius: 16).fill(.white))
             Text("Am Handy schreiben").font(UI.font(26, .bold)).foregroundColor(UI.text).padding(.top, 20)
             Text("Scanne den Code mit der Handy-Kamera und tippe dort ganz normal.").font(UI.font(21)).foregroundColor(UI.muted)

@@ -242,7 +242,7 @@ struct RootView: View {
             }
         case "favorites": nav.reset(.home); nav.push(.favorites)
         case "football": nav.reset(.home); nav.push(.football)
-        case "chat", "chatantwort":
+        case "chat", "chatantwort", "chatschreiben":
             if let ch = store.live.first { LastLive.item = ch; LastLive.at = Date() }
             if s == "chatantwort" { SupportChat.shared.testMessages() }
             nav.reset(.home); nav.push(.chat)
