@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Seit 29.12.2026 ist take_tester_email von außen gesperrt (Sicherheit). Vor dem Ablauf in Supabase kurz freigeben:
+#   grant execute on function public.take_tester_email() to anon;   danach wieder: revoke … from anon;
 """
 ImperumTV: internen TestFlight-Tester hinzufügen (App Store Connect API).
 
