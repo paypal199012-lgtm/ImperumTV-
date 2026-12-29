@@ -239,9 +239,27 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         return String(t.dropFirst().dropLast())
     }
 
+    /// Mac: solange etwas läuft, weder Bildschirm noch Mac von selbst schlafen lassen. isIdleTimerDisabled wirkt dort nicht, und nur
+    /// Apples Player hält den Bildschirm selbst wach – VLC nicht. Erst 20 s nach dem Ende bzw. bei Pause wieder freigeben (Umschalten).
+    private var awakeToken: NSObjectProtocol?
+    private var awakeLast = Date.distantPast
+    private func macStayAwake(_ playing: Bool) {
+        guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
+        if playing {
+            awakeLast = Date()
+            if awakeToken == nil {
+                awakeToken = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "ImperumTV: Wiedergabe")
+            }
+        } else if let t = awakeToken, Date().timeIntervalSince(awakeLast) > 20 {
+            ProcessInfo.processInfo.endActivity(t)
+            awakeToken = nil
+        }
+    }
+
     /// Werte, die die Oberfläche jederzeit sofort abfragen darf (isPlaying, Position, Spuren …)
     private func pushState() {
         let s = player.state()
+        macStayAwake((s["playing"] as? Bool) == true || multi != nil)
         guard let d = try? JSONSerialization.data(withJSONObject: s), let t = String(data: d, encoding: .utf8), t != lastState else { return }
         lastState = t
         js("window.__abSet && window.__abSet(\(t))")
