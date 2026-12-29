@@ -6,6 +6,18 @@ on:
       laender:
         description: 'Länder freischalten (z. B. TUR oder TUR,AUT) – leer = nur anzeigen'
         required: false
+      einreichen:
+        description: 'Schon hochgeladenen Build zur Prüfung einreichen (ohne neu zu bauen): IOS oder TV_OS – leer = nur anzeigen'
+        required: false
+      version:
+        description: 'Version zum Einreichen, z. B. 1.16'
+        required: false
+      build:
+        description: 'Build-Nummer zum Einreichen, z. B. 86'
+        required: false
+      neu:
+        description: 'Text „Neu in dieser Version“'
+        required: false
   push:
     branches: [web-ui]
     paths: ['scripts/appstore_info.py', '.github/workflows/appstore-info.yml']
@@ -22,6 +34,14 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           LAENDER: ${{ inputs.laender }}
+          PLATFORM: ${{ inputs.einreichen }}
+          VERSION: ${{ inputs.version }}
+          BUILD_NO: ${{ inputs.build }}
+          WHATS_NEW: ${{ inputs.neu }}
         run: |
+          if [ "$PLATFORM" = "IOS" ] || [ "$PLATFORM" = "TV_OS" ]; then
+            [ -n "$VERSION" ] && [ -n "$BUILD_NO" ] || { echo "::error::Version und Build fehlen"; exit 1; }
+            python3 scripts/appstore_submit.py
+          fi
           if [ -n "$LAENDER" ]; then python3 scripts/appstore_land.py; fi
           python3 scripts/appstore_info.py
