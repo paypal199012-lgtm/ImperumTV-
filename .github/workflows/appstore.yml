@@ -29,12 +29,16 @@ on:
         description: 'Text „Neu in dieser Version“ – leer = Standardtext'
         required: false
         default: ''
+      rechner:
+        description: 'Mac-Rechner bei GitHub (macos-15-intel, macos-26-intel, macos-15, macos-26)'
+        required: false
+        default: 'macos-15-intel'
   push:
     tags: ['appstore-*']   # Start: Markierung „appstore-1“, „appstore-2“ … auf web-ui setzen
 
 jobs:
   upload:
-    runs-on: macos-15-intel   # sind die Intel-Rechner nicht verfügbar: macos-26
+    runs-on: ${{ inputs.rechner || 'macos-15-intel' }}   # ist einer nicht verfügbar: beim Start einen anderen wählen
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
       APP_VERSION: '1.25'            # neue App-Store-Version: bei jedem Einreichen erhöhen
