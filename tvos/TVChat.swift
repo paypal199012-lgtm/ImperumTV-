@@ -283,7 +283,7 @@ struct ChatScreen: View {
                 Text(sub).font(UI.font(21)).opacity(0.75).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 6)
                 Spacer(minLength: 0)
             }
-            .padding(24).frame(maxWidth: .infinity, alignment: .leading).frame(height: 218)
+            .padding(24).frame(maxWidth: .infinity, alignment: .leading).frame(height: 240)
         }
         .buttonStyle(GoldStyle(shape: Self.big, normal: .white.opacity(0.09), solid: true))
         .focused($focus, equals: key)

@@ -37,7 +37,7 @@ jobs:
   upload:
     runs-on: macos-15-intel
     env:
-      TV_VERSION: '1.15'
+      TV_VERSION: '1.16'
       WHATS_NEW: |
         • Neuer Start-Bildschirm: In drei Schritten zu deiner eigenen Wiedergabeliste – Code mit dem Handy scannen, Gerätedaten werden automatisch übernommen.
         • Klarer erklärt: ImperumTV ist ein Player für deine eigene Liste (Link oder Zugang mit Server, Benutzername und Passwort).

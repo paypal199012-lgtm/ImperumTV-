@@ -37,7 +37,7 @@ jobs:
     runs-on: macos-26
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.24'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.25'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Neuer Start-Bildschirm: In drei Schritten zu deiner eigenen Wiedergabeliste – „Website öffnen“ mit einem Tipp, Gerätedaten werden automatisch übernommen.
         • Klarer erklärt: ImperumTV ist ein Player für deine eigene Liste (Link oder Zugang mit Server, Benutzername und Passwort).

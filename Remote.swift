@@ -30,10 +30,12 @@ enum DeviceIdentity {
         var key = Keychain.load("deviceKey") ?? UserDefaults.standard.string(forKey: "deviceKey") ?? ""
         if !isValidMAC(mac) { mac = makeMAC() }
         if !isValidKey(key) { key = makeKey() }
-        Keychain.save(mac, for: "deviceMAC")
-        Keychain.save(key, for: "deviceKey")
-        UserDefaults.standard.set(mac, forKey: "deviceMAC")
-        UserDefaults.standard.set(key, forKey: "deviceKey")
+        // Nur speichern, wenn sich etwas geändert hat: jedes Speichern lässt die Oberfläche neu zeichnen
+        // (beim Zeichnen aufgerufen wäre das eine Endlosschleife)
+        for (k, v) in [("deviceMAC", mac), ("deviceKey", key)] {
+            if Keychain.load(k) != v { Keychain.save(v, for: k) }
+            if UserDefaults.standard.string(forKey: k) != v { UserDefaults.standard.set(v, forKey: k) }
+        }
         return (mac, key)
     }
 
