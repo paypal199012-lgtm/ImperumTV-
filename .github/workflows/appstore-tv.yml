@@ -47,6 +47,7 @@ jobs:
         • Startseite selbst einrichten: Drück lange auf eine kleine Kachel und wähle, welche du sehen möchtest.
         • Kategorien ausblenden und unter „Ausgeblendet“ jederzeit wieder zurückholen.
         • Einstellungen übersichtlicher, „Was kann ImperumTV?“ mit neuen Symbolen und Texten.
+        • Filme und Serien gehen zuverlässig an deiner Stelle weiter, Live TV reagiert schneller.
         • Fehlerbehebungen und Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:
