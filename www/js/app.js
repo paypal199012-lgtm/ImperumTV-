@@ -1048,7 +1048,7 @@
         init: function () {
             var self = this;
             document.addEventListener('touchstart', function (e) {
-                self.stop(); self.fired = false;
+                self.stop(); self.fired = false; self.touchAt = Date.now();
                 if (!e.touches || e.touches.length !== 1) return;
                 var n = self.tgt = e.target;
                 while (n && n !== document && !(n.classList && n.classList.contains('focusable'))) n = n.parentNode;
@@ -1071,11 +1071,36 @@
                     t._onLong();
                 }, self.MS);
             }, { passive: true });
+            // Mac: Maustaste (Trackpad) gedrückt halten – das Loslassen danach zählt nicht als Klick
+            var mDone = false;
+            document.addEventListener('mousedown', function (e) {
+                mDone = false;
+                if (e.button || Date.now() - (self.touchAt || 0) < 1000) return;      // Rechtsklick meldet „contextmenu“, nach dem Finger kommt die Maus nur als Echo
+                self.stop();
+                var n = e.target;
+                while (n && n !== document && !(n.classList && n.classList.contains('focusable'))) n = n.parentNode;
+                if (!n || !n._onLong || (Modal.node && !Modal.node.contains(n))) return;
+                self.node = n; self.x = e.clientX; self.y = e.clientY;
+                self.timer = setTimeout(function () {
+                    var t = self.node;
+                    self.stop();
+                    if (!t || !document.body.contains(t) || (t._longAt && Date.now() - t._longAt < 900)) return;
+                    mDone = true; t._longAt = Date.now();
+                    Focus.set(t);
+                    t._onLong();
+                }, self.MS);
+            }, true);
+            document.addEventListener('mousemove', function (e) {
+                if (self.node && self.timer && (Math.abs(e.clientX - self.x) > 10 || Math.abs(e.clientY - self.y) > 10)) self.stop();
+            }, true);
+            document.addEventListener('mouseup', function () { self.stop(); if (mDone) setTimeout(function () { mDone = false; }, 50); }, true);
+            document.addEventListener('click', function (e) { if (mDone) { mDone = false; e.preventDefault(); e.stopPropagation(); } }, true);
             document.addEventListener('touchmove', function (e) {
                 var p = e.touches && e.touches[0];
                 if (self.node && p && (Math.abs(p.clientX - self.x) > 10 || Math.abs(p.clientY - self.y) > 10)) self.stop();
             }, { passive: true });
             document.addEventListener('touchend', function (e) {
+                self.touchAt = Date.now();
                 self.stop();
                 if (self.fired) { self.fired = false; if (self.at) self.at._longAt = Date.now(); if (e.cancelable) e.preventDefault(); }   // Loslassen ist kein Tippen
             }, { passive: false });
@@ -16154,6 +16179,7 @@
         // Sprache: Name jeder Sprache in ihrer eigenen Sprache, damit man sie auch findet, wenn man die aktuelle nicht versteht
         row('lang', 'globe', LANG_UI === 'de' ? 'Sprache · Language' : LANG_UI === 'fr' ? 'Langue · Language' : LANG_UI === 'it' ? 'Lingua · Language' : 'Language', LangPick.label(), function () { LangPick.open(); });
         if (Land.useful()) row('lands', 'globe', T("Länder"), Land.label(), function (v) { Land.open(function () { v.textContent = Land.label(); }); });
+        if (HomeTiles.can()) row('hometiles', 'grid', T("Kacheln auf der Startseite"), HomeTiles.short(), function (v) { HomeTiles.open(function () { v.textContent = HomeTiles.short(); }); });
         // Windows-PC: im Fenster oder im Vollbild (F11 schaltet auch um)
         if (AB && AB.getFullscreen && AB.setFullscreen) {
             row('fullscreen', 'tv', T("Vollbild"), AB.getFullscreen() ? T("An") : T("Fenster · F11"), function (v) {
@@ -16215,17 +16241,16 @@
         });
         row('netq', 'speed', T("Verbindungsanzeige"), NetQ.modeLabel(), function (v) { v.textContent = NetQ.nextMode(); });
         // Sender und Kategorien in einer Zeile: so passt die mittlere Karte ohne Scrollen
-        row('hidden', 'eyeoff', T("Ausgeblendet"), HiddenAll.label(), function (v) {
-            HiddenAll.menu(function () { v.textContent = HiddenAll.label(); });
-        });
         col('users', OVpn.native() ? T("FAMILIE, VPN & KONTO") : T("FAMILIE & KONTO"));
         row('profiles', 'users', T("Profile"), Profiles.count() ? Profiles.count() + ' · ' + Profiles.cur().name : T("Aus"), function () {
             if (Profiles.count() >= 2) Nav.push(new WhoScreen(function () { Nav.stack.length = 0; Nav.push(new HomeScreen()); }, true));
             else Nav.push(new ProfilesScreen());
         });
         // hier statt in der mittleren Karte: die hat auf dem iPhone eine Zeile mehr („Knöpfe im Player“) und müsste sonst scrollen
-        if (HomeTiles.can()) row('hometiles', 'grid', T("Kacheln auf der Startseite"), HomeTiles.short(), function (v) { HomeTiles.open(function () { v.textContent = HomeTiles.short(); }); });
         row('parental', 'lock', T("Kinderschutz"), Parental.hasPin() ? T("An · PIN") : T("Aus"), parentalOpen);
+        row('hidden', 'eyeoff', T("Ausgeblendet"), HiddenAll.label(), function (v) {
+            HiddenAll.menu(function () { v.textContent = HiddenAll.label(); });
+        });
         if (OVpn.native()) {
             var vi = OVpn.info();
             if (vi.has) {
@@ -20500,7 +20525,7 @@
         // Bedienung per Finger (Handy/Tablet): Listen dürfen wischen
         if ('ontouchstart' in window) document.body.classList.add('touch');
         // iPhone/iPad (App mit derselben Oberfläche): Zurück-Knopf oben links
-        if (AB && AB.deviceMacKey) { document.body.classList.add('ios'); IosBack.init(); if ('ontouchstart' in window) TouchHold.init(); }
+        if (AB && AB.deviceMacKey) { document.body.classList.add('ios'); IosBack.init(); TouchHold.init(); }
         // Mac (iPad-App auf dem Mac): Maus statt Finger – normale Größe statt der großen iPhone-Zeilen
         try { if (AB && AB.isMac && AB.isMac()) document.body.classList.add('mac'); } catch (eMac) { /* egal */ }
         MacPointer.start();

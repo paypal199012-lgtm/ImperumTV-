@@ -43,7 +43,8 @@ jobs:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
       APP_VERSION: '1.26'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Länder wählen: Zeig in Live TV nur Sender aus den Ländern, die du schaust. Deine Favoriten bleiben immer sichtbar.
+        • Länder wählen: Nach dem Start fragt ImperumTV einmal, welche Länder du schaust. Live TV zeigt dann nur diese Sender, deine Favoriten bleiben. Später änderbar unter Einstellungen → Länder.
+        • EPG: Neben der laufenden Sendung steht gleich, was danach kommt.
         • Startseite selbst einrichten: Halte eine kleine Kachel gedrückt und wähle, welche du sehen möchtest.
         • iPhone und iPad: Langes Drücken funktioniert jetzt überall – zum Beispiel, um Favoriten zu merken oder Kategorien auszublenden.
         • Einstellungen übersichtlicher, „Was kann ImperumTV?“ auf dem neuesten Stand.
