@@ -43,7 +43,7 @@ jobs:
     env:
       TV_VERSION: '1.17'
       WHATS_NEW: |
-        • Länder wählen: Zeig nur Sender, Filme und Serien aus den Ländern, die du schaust. Deine Favoriten bleiben immer sichtbar.
+        • Länder wählen: Zeig in Live TV nur Sender aus den Ländern, die du schaust. Deine Favoriten bleiben immer sichtbar.
         • Startseite selbst einrichten: Drück lange auf eine kleine Kachel und wähle, welche du sehen möchtest.
         • Kategorien ausblenden und unter „Ausgeblendet“ jederzeit wieder zurückholen.
         • Einstellungen übersichtlicher, „Was kann ImperumTV?“ mit neuen Symbolen und Texten.

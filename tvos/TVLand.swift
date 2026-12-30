@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Länder wählen (wie Android): nur Kategorien der angehakten Länder zeigen (Live TV, Filme, Serien)
+// MARK: - Länder wählen (wie Android): nur Sender-Kategorien der angehakten Länder zeigen (nur Live TV)
 
 /// Das Land steht im Kategorie-Namen („DE | Nachrichten“, „[TR] Haber“, „Filme Deutsch“, 🇩🇪). Nicht erkannt = kein Land = bleibt immer sichtbar.
 @MainActor
@@ -181,7 +181,7 @@ extension TVStore {
         let kid = Profiles.isKids ? "\(Parental.autoAdult)\(Parental.lockedCats.sorted())" : ""
         let key = "\(landGen)|\(lands.joined(separator: ","))|\(Profiles.currentId)|\(kid)"
         if let m = landMemo[kind], m.key == key { return m.hidden }
-        let sel = Set(lands)
+        let sel = kind == .live ? Set(lands) : []          // nur Live TV: Filme und Serien bleiben vollständig
         var hidden: Set<String> = [], any = false
         let own = hiddenCats, pre = kind.rawValue + ":"
         let byHand: Set<String> = own.isEmpty ? [] : Set(cats(kind).filter { own.contains(pre + $0.name) }.map(\.id))
@@ -220,7 +220,7 @@ extension TVStore {
     /// Länder der geladenen Listen: eigene zuerst (DE, AT, CH), dann nach Zahl der Sender
     func landCounts() -> [LandCount] {
         var by: [String: LandCount] = [:]
-        for kind in [MediaKind.live, .movie, .series] {
+        for kind in [MediaKind.live] {
             var n: [String: Int] = [:]
             for it in items(kind) { n[it.cat, default: 0] += 1 }
             for c in cats(kind) {
@@ -296,7 +296,7 @@ struct LandsScreen: View {
     var body: some View {
         PickBox {
             Text("Welche Länder schaust du?").font(UI.font(40, .bold)).foregroundColor(UI.text)
-            Text("Gilt für Live TV, Filme und Serien. Ohne Haken wird alles gezeigt.")
+            Text("Gilt nur für Live TV. Filme und Serien bleiben vollständig. Ohne Haken werden alle Sender gezeigt.")
                 .font(UI.font(26)).foregroundColor(UI.gold2).padding(.top, 8).padding(.bottom, 10)
             if list.isEmpty {
                 Text("In dieser Liste steht kein Land in den Kategorien.").font(UI.font(26)).foregroundColor(UI.muted).padding(.vertical, 40)
@@ -339,7 +339,7 @@ struct LandsScreen: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(on ? UI.gold : Color(rgb: 0x2b2b31)))
                 Text(Land.name(e.id)).font(UI.font(23, .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
-                Text(e.live > 0 ? num(e.live) : "Filme").font(UI.font(19)).foregroundColor(UI.text.opacity(0.75)).lineLimit(1)
+                Text(num(e.live)).font(UI.font(19)).foregroundColor(UI.text.opacity(0.75)).lineLimit(1)
             }
             .padding(.horizontal, 14).frame(width: 304, height: 102)
         }

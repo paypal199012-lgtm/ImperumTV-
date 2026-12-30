@@ -32,7 +32,7 @@ private let guideControl: [GuideItem] = [
     GuideItem(icon: "search", title: "Suche", text: "Sender, Filme und Serien auf einmal finden.", path: "Startseite → Suchen"),
     GuideItem(icon: "refresh", title: "Aktualisieren", text: "Holt neue Sender, Filme und Serien von deinem Anbieter. Darunter siehst du, wann das zuletzt war.", path: "Startseite → Aktualisieren"),
     GuideItem(icon: "home", title: "Startseite selbst einrichten", text: "Drück auf der Startseite lange auf eine kleine Kachel und wähle, welche du sehen möchtest.", path: "Startseite → lange drücken"),
-    GuideItem(icon: "flag", title: "Länder wählen", text: "Zeig nur die Länder, die du schaust – für Live TV, Filme und Serien.", path: "Einstellungen → Länder"),
+    GuideItem(icon: "flag", title: "Länder wählen", text: "Zeig in Live TV nur Sender aus den Ländern, die du schaust.", path: "Einstellungen → Länder"),
     GuideItem(icon: "eyeoff", title: "Sender und Kategorien ausblenden", text: "Drück lange auf einen Sender oder links auf eine Kategorie. In den Einstellungen siehst du alles Ausgeblendete und holst es zurück.", path: "Einstellungen → Ausgeblendet"),
     GuideItem(icon: "drop", title: "Farbthema", text: "Gold, Roségold, Saphir und mehr für die ganze App. Oder du mischst dir deine eigene Farbe.", path: "Einstellungen → Farbthema"),
     GuideItem(icon: "moon", title: "Schlaf-Timer", text: "Die Wiedergabe stoppt nach der gewählten Zeit – praktisch zum Einschlafen.", path: "Einstellungen → Schlaf-Timer"),
