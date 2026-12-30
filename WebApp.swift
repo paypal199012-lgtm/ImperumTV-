@@ -133,6 +133,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(toBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(toForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
@@ -213,9 +214,36 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         if dx > 40 { js("window.__androidKey && window.__androidKey(10009, false, 0, 0)") }
     }
 
-    @objc private func toBackground() { js("window.__androidLifecycle && window.__androidLifecycle('hidden')") }
+    /// AirPlay läuft auf dem Fernseher: iPhone sperren oder die App wechseln hält das Bild dort nicht an
+    private var airplayKept = false
+    @objc private func toBackground() {
+        if player.onAirPlay { airplayKept = true; return }
+        js("window.__androidLifecycle && window.__androidLifecycle('hidden')")
+    }
     @objc private func toForeground() {
-        js("window.__abSet && window.__abSet({ tz: \(TimeZone.current.secondsFromGMT() / 60) }); window.__androidLifecycle && window.__androidLifecycle('visible')")
+        js("window.__abSet && window.__abSet({ tz: \(TimeZone.current.secondsFromGMT() / 60) })")
+        multi?.resumeAll()
+        if airplayKept {
+            airplayKept = false
+            if player.isActive { return }                 // lief die ganze Zeit weiter: nicht neu öffnen
+        }
+        js("window.__androidLifecycle && window.__androidLifecycle('visible')")
+    }
+
+    /// Anruf, Siri, Wecker: danach weiterspielen, wenn es vorher lief
+    private var cutOff = false
+    @objc private func audioInterrupted(_ n: Notification) {
+        let type = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap { AVAudioSession.InterruptionType(rawValue: $0) }
+        let opt = AVAudioSession.InterruptionOptions(rawValue: n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if type == .began { self.cutOff = self.player.pauseForInterruption() }
+            else if type == .ended {
+                try? AVAudioSession.sharedInstance().setActive(true)
+                if self.cutOff && opt.contains(.shouldResume) { self.player.resumeAfterInterruption() }
+                self.cutOff = false
+            }
+        }
     }
 
     // ---------- Oberfläche ↔ App ----------
@@ -391,6 +419,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
     private var resumeJSON = ""
     private var attachScript = false
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        multi?.closeAll(); multi = nil                    // Multi-View gehört zur alten Oberfläche: sonst bliebe der Ton an
         if ProcessInfo.processInfo.isiOSAppOnMac, player.isActive, !lastOpenURL.isEmpty, !resumeJSON.isEmpty {
             NSLog("[ImperumTV-Web] Web-Prozess beendet – Wiedergabe läuft weiter, Oberfläche lädt neu")
             let ucc = webView.configuration.userContentController
@@ -629,6 +658,20 @@ final class NativePlayer {
     private var active = false
     /// läuft gerade etwas? (Mac: Oberfläche neu laden, ohne das Bild anzuhalten)
     var isActive: Bool { active }
+    /// Bild läuft gerade per AirPlay auf einem Fernseher
+    var onAirPlay: Bool { active && !useVLC && av.isExternalPlaybackActive }
+
+    /// Anruf/Siri: VLC selbst anhalten (den Apple-Player hält iOS an). true = es lief gerade etwas
+    func pauseForInterruption() -> Bool {
+        guard active else { return false }
+        if useVLC { let on = vlc.isPlaying; if on { vlc.pause() }; return on }
+        return av.timeControlStatus != .paused || lastPlayingAt.timeIntervalSinceNow > -2     // iOS hat evtl. schon angehalten
+    }
+    func resumeAfterInterruption() {
+        guard active else { return }
+        if useVLC { if !vlc.isPlaying { vlc.play() }; applyVolume() } else { av.play() }
+    }
+    private var lastPlayingAt = Date.distantPast
     private var isLive = false
     private var original: URL?
     private var triedVLC = false
@@ -752,6 +795,7 @@ final class NativePlayer {
         if timeObs == nil {
             timeObs = av.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] t in
                 guard let self = self, self.active, !self.useVLC, self.av.timeControlStatus == .playing else { return }
+                self.lastPlayingAt = Date()
                 self.emit?("time", t.seconds)
             }
         }
@@ -955,7 +999,8 @@ final class NativePlayer {
             }
             return out
         }
-        guard let item = av.currentItem,
+        // Erst wenn der Film geladen ist: vorher wartet diese Abfrage aufs Netz und die App steht so lange
+        guard let item = av.currentItem, item.status == .readyToPlay,
               let g = item.asset.mediaSelectionGroup(forMediaCharacteristic: kind == "text" ? .legible : .audible) else { return [] }
         let sel = item.currentMediaSelection.selectedMediaOption(in: g)
         return g.options.map { Track(name: $0.displayName, selected: $0 == sel) }
@@ -969,7 +1014,7 @@ final class NativePlayer {
             else if index >= 0 && index < valid.count { vlc.currentAudioTrackIndex = valid[index] }
             return
         }
-        guard let item = av.currentItem,
+        guard let item = av.currentItem, item.status == .readyToPlay,
               let g = item.asset.mediaSelectionGroup(forMediaCharacteristic: kind == "text" ? .legible : .audible) else { return }
         if index < 0 || index >= g.options.count { if kind == "text" { item.select(nil, in: g) }; return }
         item.select(g.options[index], in: g)
@@ -1166,6 +1211,9 @@ final class MultiPlayer {
         audio = i
         for (k, s) in slots.enumerated() { s?.player.isMuted = k != i }
     }
+
+    /// Zurück in der App: Fenster laufen weiter (iOS hält sie im Hintergrund an)
+    func resumeAll() { for s in slots.compactMap({ $0 }) where !s.url.isEmpty { s.player.play() } }
 
     func closeAll() {
         for i in 0..<4 { close(i); slots[i]?.view.removeFromSuperview(); slots[i] = nil }

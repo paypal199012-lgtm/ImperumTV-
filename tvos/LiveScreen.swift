@@ -34,6 +34,18 @@ struct SectionHead: View {
     }
 }
 
+/// Fertige Senderliste der gewählten Kategorie: wird nur neu gebaut, wenn sich etwas daran ändert (nicht bei jedem Tastendruck)
+@MainActor
+final class LiveMemo {
+    var key = ""
+    var channels: [TVItem] = []
+    var groups: [MergeGroup] = []
+    var all = 0
+    var favs = 0
+    var varKey = ""
+    var variants: [TVItem] = []
+}
+
 struct LiveScreen: View {
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var nav: Nav
@@ -52,9 +64,24 @@ struct LiveScreen: View {
     @State private var qualityFor: MergeGroup?
     /// Zuletzt ausgewählte Senderzeile – von rechts (Vorschau/Knöpfe) zurück landet man wieder hier statt unten in der Liste
     @State private var lastCh: Int?
+    @State private var memo = LiveMemo()
 
-    private var channels: [TVItem] {
-        _ = store.unlockTick
+    private var data: LiveMemo {
+        let locked = Parental.enabled ? store.cats(.live).filter { Parental.locked(.live, $0.name) }.map(\.id).joined(separator: ",") : ""
+        let base = "\(store.landGen)|\(store.unlockTick)|\(store.sourceName)|\(Profiles.currentId)|\(store.lands.joined(separator: ","))|\(locked)|\(store.favorites.hashValue)|\(store.hidden.hashValue)"
+        let key = base + "|\(cat)|\(query)|\(store.mergeOn)|\(store.mergePref.hashValue)|\(store.mergeOff.hashValue)"
+        if memo.key != key {
+            memo.key = key
+            memo.channels = buildChannels()
+            memo.groups = cat == "fav" ? memo.channels.map { MergeGroup(rep: $0, variants: [$0], name: $0.name, key: "") } : store.mergeGroups(memo.channels)
+            memo.all = store.visible(.live).count
+            memo.favs = store.favItems(.live).count
+        }
+        return memo
+    }
+    private var channels: [TVItem] { data.channels }
+
+    private func buildChannels() -> [TVItem] {
         var l: [TVItem]
         switch cat {
         case "all": l = store.visible(.live)
@@ -67,9 +94,7 @@ struct LiveScreen: View {
     }
 
     /// Gleiche Sender in mehreren Qualitäten zusammengefasst (Favoriten nicht)
-    private var groups: [MergeGroup] {
-        cat == "fav" ? channels.map { MergeGroup(rep: $0, variants: [$0], name: $0.name, key: "") } : store.mergeGroups(channels)
-    }
+    private var groups: [MergeGroup] { data.groups }
 
     private var info: TVItem? { shown ?? engine.item ?? channels.first }
 
@@ -81,7 +106,9 @@ struct LiveScreen: View {
 
     private func group(of it: TVItem?) -> MergeGroup? {
         guard let it = it else { return nil }
-        let v = store.variants(of: it)
+        let k = "\(it.id)|\(store.landGen)|\(store.mergeOn)|\(store.mergePref.hashValue)|\(store.mergeOff.hashValue)"
+        if memo.varKey != k { memo.varKey = k; memo.variants = store.variants(of: it) }
+        let v = memo.variants
         return v.count > 1 ? MergeGroup(rep: it, variants: v, name: store.cleanName(it), key: store.mergeKey(it)) : nil
     }
 
@@ -96,12 +123,12 @@ struct LiveScreen: View {
                     TextField("Suchen", text: $query)
                         .font(UI.font(27, .medium))
                         .remoteFocused($focus, equals: .search)
-                    CatRow(name: "☰ Alle", count: store.visible(.live).count, active: cat == "all") { cat = "all" }
+                    CatRow(name: "☰ Alle", count: data.all, active: cat == "all") { cat = "all" }
                         .remoteFocused($focus, equals: .cat("all"))
-                    CatRow(name: "★ Favoriten", count: store.favItems(.live).count, active: cat == "fav") { cat = "fav" }
+                    CatRow(name: "★ Favoriten", count: data.favs, active: cat == "fav") { cat = "fav" }
                         .remoteFocused($focus, equals: .cat("fav"))
                     ForEach(store.visibleCats(.live)) { c in
-                        CatRow(name: (store.catLocked(.live, c.id) ? "🔒 " : "") + c.name, count: store.live.lazy.filter { $0.cat == c.id }.count,
+                        CatRow(name: (store.catLocked(.live, c.id) ? "🔒 " : "") + c.name, count: store.liveCount(c.id),
                                active: cat == c.id) { cat = c.id; if store.catLocked(.live, c.id) { askPin = true } }
                             .remoteFocused($focus, equals: .cat(c.id))
                             .id("cat-" + c.id)

@@ -182,6 +182,7 @@ final class TVStore: ObservableObject {
     }
     /// Zählt jede neue Liste (für die gemerkten gefilterten Listen)
     var landGen = 0
+    private var countMemo: (gen: Int, n: [String: Int]) = (-1, [:])
     var landMemo: [MediaKind: (key: String, hidden: Set<String>, items: [TVItem])] = [:]
     /// ändert sich beim Entsperren der Kindersicherung (Listen neu zeichnen)
     @Published var unlockTick = 0
@@ -704,8 +705,10 @@ final class TVStore: ObservableObject {
         let land = country(it)
         let myTag = qualityTags(it).first, myRank = qualityRank(it)
         // zuerst dieselbe Qualität (FHD → anderes FHD), danach die nächstschlechtere (2. beste, 3. beste …), bessere zuletzt
+        // Erst billig nach dem längsten Wort suchen: der genaue Vergleich ist teuer und hielte bei 130.000 Sendern das Bild an
+        let word = key.split(separator: " ").map(String.init).max { $0.count < $1.count } ?? key
         let cands = live.filter { o in
-            o.id != it.id && baseKey(o) == key && country(o) == land
+            o.id != it.id && o.name.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil && baseKey(o) == key && country(o) == land
                 && !Self.words(o.name).contains(where: { Self.weakWords.contains($0) })
         }
         let scored: [(item: TVItem, same: Int, d: Double)] = cands.map { o in
@@ -723,6 +726,16 @@ final class TVStore: ObservableObject {
         let k = favKey(item, kind)
         if favorites.contains(k) { favorites.remove(k) } else { favorites.insert(k) }
         UserDefaults.standard.set(Array(favorites), forKey: favKeyName)
+    }
+
+    /// Sender je Kategorie (einmal gezählt, bis sich die Liste ändert)
+    func liveCount(_ cat: String) -> Int {
+        if countMemo.gen != landGen {
+            var n: [String: Int] = [:]
+            for it in live { n[it.cat, default: 0] += 1 }
+            countMemo = (landGen, n)
+        }
+        return countMemo.n[cat] ?? 0
     }
 
     func items(_ kind: MediaKind) -> [TVItem] {

@@ -117,6 +117,7 @@ struct RootView: View {
         }
         // Abgleich „Weiterschauen/Gesehen“: App wieder vorn, Startseite, Weiterschauen (höchstens einmal pro Minute)
         .onChange(of: phase) { _, p in
+            if p == .active { engine.toForeground() } else if p == .background { engine.toBackground() }
             if p == .active { resume.syncSoon(); Task { await TVTime.check(); await TVTime.detect(store) } } else if p == .background { resume.syncSoon(force: true, delay: 0) }
         }
         .onChange(of: nav.top) { _, t in

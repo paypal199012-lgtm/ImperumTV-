@@ -201,15 +201,20 @@ final class PlayerEngine: ObservableObject {
         timeObs = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self = self, !self.usingVLC else { return }
+                if self.kind == .live { return }          // Live braucht keine Stelle – sonst zeichnet sich die Senderliste zweimal je Sekunde neu
                 self.position = max(0, t.seconds.isFinite ? t.seconds : 0)
-                if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d } else { self.duration = 0 }
+                self.noteStart()
+                var len: Double = 0
+                if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 { len = d }
+                if len != self.duration { self.duration = len }
             }
         }
         tcObs = player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
             DispatchQueue.main.async {
                 guard let self = self, !self.usingVLC else { return }
                 self.setBuffering(p.timeControlStatus == .waitingToPlayAtSpecifiedRate && self.item != nil)
-                self.playing = p.timeControlStatus == .playing
+                let on = p.timeControlStatus == .playing
+                if self.playing != on { self.playing = on }
             }
         }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -221,6 +226,47 @@ final class PlayerEngine: ObservableObject {
 
     /// Zweite Adresse, falls die erste nicht abspielbar ist
     var fallback: URL?
+
+    // Fortsetzen: gewünschte Stelle dieses Films/dieser Folge. Bleibt auch beim Wechsel auf den anderen Player erhalten.
+    private var wantStart: Double = 0
+    private var startReached = true
+    private var startBy = Date.distantPast
+    /// VLC: noch nicht angesprungene Stelle dieser Wiedergabe
+    private var vlcSeek: (at: Double, from: Date)?
+    /// Stelle zum Weitermachen, wenn der Titel mit einem anderen Player neu geöffnet wird
+    private var keepAt: Double { kind == .live ? 0 : (position > 5 ? position : wantStart) }
+    private func noteStart() { if !startReached && position >= wantStart - 30 { startReached = true } }
+
+    // Home-Taste: danach dort weitermachen, wo es lief
+    private var frontResume = false
+    private var backAt = Date.distantPast
+    func toBackground() {
+        frontResume = item != nil && (playing || buffering)
+        backAt = Date()
+    }
+    func toForeground() {
+        guard frontResume, item != nil else { frontResume = false; return }
+        frontResume = false
+        guard Date().timeIntervalSince(backAt) < 3600 else { return }
+        if kind == .live { reconnect(); return }
+        #if canImport(TVVLCKit)
+        if usingVLC { if !vlc.isPlaying { vlc.play() }; return }
+        #endif
+        player.play()
+    }
+
+    /// Bildschirmschoner: beim Schauen aus, nach einer Minute Pause (oder bei einer Fehlermeldung) wieder erlaubt
+    private var pausedSince: Date?
+    private func updateAwake() {
+        guard item != nil else { pausedSince = nil; return }
+        var still = error != nil || player.timeControlStatus == .paused
+        #if canImport(TVVLCKit)
+        if usingVLC { still = error != nil || vlc.state == .paused }
+        #endif
+        if still { if pausedSince == nil { pausedSince = Date() } } else { pausedSince = nil }
+        let awake = pausedSince.map { Date().timeIntervalSince($0) < 60 } ?? true
+        if UIApplication.shared.isIdleTimerDisabled != awake { UIApplication.shared.isIdleTimerDisabled = awake }
+    }
 
     func play(_ url: URL, item: TVItem, kind: MediaKind, title: String? = nil, art: Art? = nil, fallback: URL? = nil,
               startAt: Double = 0, keepAltState: Bool = false, forceVLC: Bool = false, forceApple: Bool = false) {
@@ -235,6 +281,11 @@ final class PlayerEngine: ObservableObject {
         self.art = art ?? item.art
         if kind == .live { LastLive.item = item; LastLive.at = Date() }    // für „Sender geht nicht“ im Support-Chat
         position = 0; duration = 0
+        wantStart = kind != .live && startAt > 5 ? startAt : 0
+        startReached = wantStart == 0
+        startBy = Date().addingTimeInterval(60)
+        vlcSeek = nil
+        frontResume = false
         currentURL = url
         triedVLC = forceVLC
         stallTask?.cancel()
@@ -298,10 +349,7 @@ final class PlayerEngine: ObservableObject {
                 self.failed("VLC: nach 25 s noch kein Bild (Zustand \(self.vlcStateName()))")
             }
         }
-        if startAt > 5 {
-            let ms = Int32(startAt * 1000)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.vlc.time = VLCTime(int: ms) }
-        }
+        vlcSeek = startAt > 5 ? (at: startAt, from: Date()) : nil          // springt in poll(), sobald der Titel läuft
         setBuffering(true)
         #else
         playAV(url, startAt: startAt)
@@ -322,13 +370,22 @@ final class PlayerEngine: ObservableObject {
             onSleep?()
             return
         }
+        updateAwake()
         #if canImport(TVVLCKit)
         guard usingVLC, item != nil else { return }
         let st = vlc.state
-        position = Double(max(0, vlc.time.intValue)) / 1000
-        let len = Double(vlc.media?.length.intValue ?? 0) / 1000
-        duration = kind == .live ? 0 : max(0, len)
-        playing = vlc.isPlaying
+        if kind != .live {
+            if let s = vlcSeek, Date().timeIntervalSince(s.from) >= 1.5, vlc.isPlaying || vlc.time.intValue > 0 {
+                vlcSeek = nil
+                vlc.time = VLCTime(int: Int32(s.at * 1000))
+            }
+            position = Double(max(0, vlc.time.intValue)) / 1000
+            noteStart()
+            let len = max(0, Double(vlc.media?.length.intValue ?? 0) / 1000)
+            if len != duration { duration = len }
+        }
+        let on = vlc.isPlaying
+        if playing != on { playing = on }
         if !vlcReady && kind != .live && (vlc.isPlaying || vlc.time.intValue > 0) { vlcReady = true; vodWatch?.cancel() }
         switch st {
         case .opening, .buffering:
@@ -375,14 +432,14 @@ final class PlayerEngine: ObservableObject {
         guard let it = item else { return }
         if let f = fallback {
             fallback = nil
-            play(f, item: it, kind: kind, title: title, art: art, keepAltState: true)
+            play(f, item: it, kind: kind, title: title, art: art, startAt: keepAt, keepAltState: true)
             return
         }
         // Apple-Player kann das Format nicht → VLC
         if !triedVLC && !usingVLC && Self.hasVLC, let u = currentURL {
             triedVLC = true
             notice("Anderer Player wird versucht …")
-            play(u, item: it, kind: kind, title: title, art: art, keepAltState: true, forceVLC: true)
+            play(u, item: it, kind: kind, title: title, art: art, startAt: keepAt, keepAltState: true, forceVLC: true)
             return
         }
         if kind == .live && tryAlt() { return }
@@ -467,7 +524,7 @@ final class PlayerEngine: ObservableObject {
     func switchPlayer() {
         guard Self.hasVLC, let it = item, let u = currentURL else { return }
         let toVLC = !usingVLC
-        let at = kind == .live ? 0 : position
+        let at = keepAt
         play(u, item: it, kind: kind, title: title, art: art, startAt: at, keepAltState: true, forceVLC: toVLC, forceApple: !toVLC)
         notice("Läuft jetzt mit " + (toVLC ? "VLC" : "Apple-Player"))
     }
@@ -502,6 +559,8 @@ final class PlayerEngine: ObservableObject {
     /// Aktueller Stand für „Weiterschauen“
     func saveResume(_ book: ResumeBook, source: String) {
         guard let it = item, kind != .live, duration > 0, !noResume else { return }
+        // Fortsetzen läuft noch an (Sprung zur gemerkten Stelle steht aus): den alten Stand nicht mit dem Anfang überschreiben
+        if !startReached && Date() < startBy { return }
         if kind == .series, index < episodes.count {
             let e = episodes[index]
             let n = index + 1 < episodes.count ? episodes[index + 1] : nil
@@ -522,6 +581,7 @@ final class PlayerEngine: ObservableObject {
         stopVLC()
         if SyncTap.enabled { SyncTap.shared.stop() }
         usingVLC = false
+        vlcSeek = nil; frontResume = false; pausedSince = nil
         item = nil
         playing = false
         buffering = false
@@ -538,6 +598,7 @@ final class PlayerEngine: ObservableObject {
     func seek(by s: Double) {
         guard duration > 0 else { return }
         let t = min(max(0, position + s), duration - 1)
+        startReached = true; vlcSeek = nil              // ab hier entscheidet der Zuschauer
         #if canImport(TVVLCKit)
         if usingVLC { vlc.time = VLCTime(int: Int32(t * 1000)); position = t; return }
         #endif
