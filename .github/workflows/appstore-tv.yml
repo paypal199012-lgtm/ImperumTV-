@@ -17,6 +17,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      rechner:
+        description: 'Mac-Rechner bei GitHub (macos-15-intel, macos-26-intel, macos-15, macos-26)'
+        required: false
+        default: 'macos-15-intel'
       einreichen:
         description: 'Direkt bei Apple zur App-Store-Prüfung einreichen (nein = nur TestFlight)'
         type: boolean
@@ -35,7 +39,7 @@ on:
 
 jobs:
   upload:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.rechner || 'macos-15-intel' }}
     env:
       TV_VERSION: '1.17'
       WHATS_NEW: |

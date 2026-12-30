@@ -6,6 +6,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      rechner:
+        description: 'Mac-Rechner bei GitHub (macos-15-intel, macos-26-intel, macos-15, macos-26)'
+        required: false
+        default: 'macos-15-intel'
       bilder:
         description: 'Nur diese Bildschirme (leer = alle)'
         required: false
@@ -21,7 +25,7 @@ on:
 
 jobs:
   sim:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.rechner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
