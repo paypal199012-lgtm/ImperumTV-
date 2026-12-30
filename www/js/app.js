@@ -1039,7 +1039,7 @@
             document.addEventListener('touchstart', function (e) {
                 self.stop(); self.fired = false;
                 if (!e.touches || e.touches.length !== 1) return;
-                var n = e.target;
+                var n = self.tgt = e.target;
                 while (n && n !== document && !(n.classList && n.classList.contains('focusable'))) n = n.parentNode;
                 if (!n || !n._onLong || (Modal.node && !Modal.node.contains(n))) return;
                 self.node = n; self.x = e.touches[0].clientX; self.y = e.touches[0].clientY;
@@ -1048,6 +1048,13 @@
                     self.stop();
                     if (!t || !document.body.contains(t) || (t._longAt && Date.now() - t._longAt < 900)) return;   // schon über „contextmenu“ gemeldet
                     self.fired = true; self.at = t;
+                    // Wird der Bildschirm beim langen Drücken neu gezeichnet, kommt das Loslassen nur noch beim alten Element an:
+                    // auch dort ist es kein Tippen (sonst startete die Folge bzw. öffnete sich ein anderer Film)
+                    var tgt = self.tgt;
+                    tgt.addEventListener('touchend', function te(ev) {
+                        tgt.removeEventListener('touchend', te);
+                        if (!document.contains(tgt)) { self.fired = false; if (ev.cancelable) ev.preventDefault(); }
+                    }, { passive: false });
                     t._longAt = Date.now();
                     Focus.set(t);
                     t._onLong();
@@ -8740,7 +8747,7 @@
         var tileList = HomeTiles.shown(), pickable = HomeTiles.can();       // welche kleinen Kacheln: wählbar mit OK lang (je Profil)
         tileList.forEach(function (t) {
             var node = h('div', 'tile');
-            node.innerHTML = '<div class="icon">' + icon(t[1], 46) + '</div><div class="label' + (t[2].length > 14 ? ' long' : '') + '">' + t[2] + '</div>';
+            node.innerHTML = '<div class="icon">' + icon(t[1], 46) + '</div><div class="label' + (t[2].length > 14 ? ' long' : '') + (t[2].length > 17 ? ' two' : '') + '">' + t[2] + '</div>';
             if (t[0] === 'football') { var lb = h('div', 'tile-live hidden'); lb.appendChild(h('i')); lb.appendChild(h('span')); node.appendChild(lb); }
             if (pickable) node._onLong = function () { HomeTiles.open(); };
             tiles.appendChild(focusable(node, 'home-' + t[0], t[3], 'tiles'));
@@ -9909,7 +9916,7 @@
         /** Sind die Anzahlen für diese Liste schon berechnet? (dann ist counts() sofort fertig) */
         countsReady: function (vis) {
             var c = this._cnt;
-            return !!(c && c.of === Data.channels && c.sig === vis.length + '|' + JSON.stringify(this.off()));
+            return !!(c && c.of === Data.channels && c.sig === vis.length + '|' + JSON.stringify(this.off()) + Land.sig());
         },
         /** Wie counts(), aber in Stücken (je 1500 Sender, dazwischen Pause) – Live TV öffnet sofort, die Zahlen kommen gleich danach */
         countsSoon: function (vis, done) {
@@ -9925,7 +9932,7 @@
             })();
         },
         counts: function (vis) {
-            var sig = vis.length + '|' + JSON.stringify(this.off()), c = this._cnt;
+            var sig = vis.length + '|' + JSON.stringify(this.off()) + Land.sig(), c = this._cnt;
             if (c && c.of === Data.channels && c.sig === sig) return c.res;
             var cat = {}, all = {}, nAll = 0, seenCat = {}, off = this.off();
             for (var i = 0; i < vis.length; i++) {
@@ -10471,6 +10478,7 @@
         },
         can: function () { return !Profiles.isKids(); },
         sig: function () { return (this.own() || ['-']).join(','); },
+        short: function () { return this.own() ? String(this.cur().length) : T("Standard"); },          // schmale Karte: nur die Zahl
         label: function () { return this.own() ? Tf("Eigene Auswahl · {0}", [this.cur().length]) : T("Standard"); },
         open: function (done) {
             if (!this.can()) return;
@@ -11160,7 +11168,7 @@
         var ids = {}, any = false, f = 0;
         for (var k in Favs.set) if (Favs.set.hasOwnProperty(k) && k.indexOf('live:') === 0) { ids[k.slice(5)] = 1; any = true; }
         if (any) {
-            var vis = EventOver.apply(Hidden.apply(Parental.visible('live', Data.channels)));
+            var vis = LiveScreen.favAll(Land.active('live') ? [] : EventOver.apply(Hidden.apply(Parental.visible('live', Data.channels))));
             for (var i = 0; i < vis.length; i++) if (ids[vis[i].id] && !NameTidy.isSep(vis[i].name)) f++;
         }
         n.textContent = fmtNum(f);
@@ -11818,7 +11826,7 @@
     MoviesScreen.prototype.genreCounts = function () {
         var items = this.items(), sh = this.sh(), g = sh.gcount;
         // Genres lernt die App im Hintergrund laufend dazu: höchstens jede Minute neu zählen (sonst bei jedem Öffnen)
-        if (!g || g.items !== this.allItems() || g.len !== items.length || g.dm !== Dups.mode() || (g.at < (Genre.changedAt || 0) && Date.now() - g.at > 60000)) {
+        if (!g || g.items !== this.allItems() || g.len !== items.length || g.ls !== Land.sig() || g.dm !== Dups.mode() || (g.at < (Genre.changedAt || 0) && Date.now() - g.at > 60000)) {
             var per = new Array(GENRE_NAMES.length);
             for (var k = 0; k < per.length; k++) per[k] = 0;
             var learned = Genre.load(), gm = Dups.on() ? Dups.groups(this.allItems()) : null, gs = {};
@@ -11829,7 +11837,7 @@
                 if (!m) continue;
                 for (var b = 0; b < per.length; b++) if (m & (1 << b)) per[b]++;
             }
-            g = sh.gcount = { items: this.allItems(), len: items.length, per: per, at: Date.now(), dm: Dups.mode() };
+            g = sh.gcount = { items: this.allItems(), len: items.length, per: per, at: Date.now(), dm: Dups.mode(), ls: Land.sig() };
         }
         return g.per;
     };
@@ -11839,12 +11847,19 @@
         idx.sort(function (a, b) { return per[b] - per[a] || a - b; });
         return idx.map(function (i) { return GENRE_MARK + GENRE_NAMES[i]; });
     };
+    /** „★ Favoriten“: auch gemerkte Titel aus Ländern, die unter „Länder“ nicht gewählt sind (wie auf der Startseite) */
+    MoviesScreen.prototype.favItems = function () {
+        var fav = this.favType();
+        if (!Land.active(fav)) return this.items().filter(function (m) { return Favs.has(fav, m.id); });
+        var own = this.allItems().filter(function (m) { return Favs.has(fav, m.id); });
+        return Land.without(function () { return Parental.visible(fav, own); });
+    };
     /** Wie viele Filme/Serien in jeder Kategorie stecken (ein Durchlauf über alle Einträge) */
     MoviesScreen.prototype.catCounts = function () {
         var items = this.items(), all = this.allItems(), fav = this.favType(), sh = this.sh(), c = sh.cc;
         // Zählen nur, wenn sich die Liste geändert hat (bei zehntausenden Filmen spürbar)
         var dm = Dups.mode();
-        if (!c || c.all !== all || c.len !== items.length || c.dm !== dm) {
+        if (!c || c.all !== all || c.len !== items.length || c.ls !== Land.sig() || c.dm !== dm) {
             var per = {}, year = 0, ids = {}, uniq = 0, gseen = {}, cseen = {}, thisYear = new Date(Date.now()).getFullYear();
             // doppelte Filme (zusammengefasst) nur einmal zählen – wie sie in der Liste stehen
             var gm = Dups.on() ? Dups.groups(this.allItems()) : null;
@@ -11859,10 +11874,11 @@
                 uniq++;
                 if (m.year === thisYear) year++;
             }
-            c = sh.cc = { all: all, len: items.length, per: per, year: year, ids: ids, uniq: uniq, dm: dm };
+            c = sh.cc = { all: all, len: items.length, per: per, year: year, ids: ids, uniq: uniq, dm: dm, ls: Land.sig() };
         }
         var favs = 0, pre = fav + ':';
-        for (var k in Favs.set) if (Favs.set.hasOwnProperty(k) && k.indexOf(pre) === 0 && c.ids[k.slice(pre.length)]) favs++;
+        if (Land.active(fav)) favs = this.favItems().length;
+        else for (var k in Favs.set) if (Favs.set.hasOwnProperty(k) && k.indexOf(pre) === 0 && c.ids[k.slice(pre.length)]) favs++;
         var seenMovies = 0;
         if (this.kind === 'movies') {
             var raw = Seen.raw(), sp = Resume.accKey() + '|mv';
@@ -12059,7 +12075,7 @@
         var items = this.items(), fav = this.favType();
         var cats = this.categories(), cat = cats[this.catIndex];
         if (this.catIndex === 0) return items.slice();
-        if (this.catIndex === 1) return Favs.sort(fav, items.filter(function (m) { return Favs.has(fav, m.id); }));
+        if (this.catIndex === 1) return Favs.sort(fav, this.favItems());
         if (cat === RESUME_CAT) return this.resumeItems();
         if (cat === NEW_CAT) return this.newItems();
         if (cat === NEWEP_CAT) return Parental.visible('series', NewEps.series());
@@ -12393,7 +12409,7 @@
                 // Kategorien in der Reihenfolge des Anbieters
                 (Array.isArray(r[0]) ? r[0] : []).forEach(function (c) { var n = map[String(c.category_id)]; if (n && seen[n] === 1) { seen[n] = 2; cats.push(n); } });
                 for (var n in seen) if (seen.hasOwnProperty(n) && seen[n] === 1) cats.push(n);
-                try { chans = Parental.visible('live', chans); } catch (eP) { /* egal */ }
+                try { chans = Land.without(function () { return Parental.visible('live', chans); }); } catch (eP) { /* egal */ }   // fremde Liste: eigene Länder, die Auswahl gilt dort nicht
                 if (!chans.length) throw new Error(T("Diese Wiedergabeliste liefert keine Live-Sender."));
                 var res = { cats: cats, chans: chans };
                 self.lists[pid] = res;
@@ -12541,7 +12557,7 @@
         node.appendChild(h('div', 'mv-st'));
         focusable(node, 'mv-' + i, function () { self.action(i); }, 'mv');
         node._onFocus = function () { if (!self.pick) { self.setAudio(i); self.flashName(i); } };
-        node._onLong = function () { if (self.cells[i]) self.clear(i); else self.openPick(i); };
+        node._onLong = function () { if (self.cells[i] && TouchHold.fired) self.action(i); else if (self.cells[i]) self.clear(i); else self.openPick(i); };   // Finger: Menü statt sofort leeren
         this.nodes[i] = node;
         this.label(i);
         return node;
@@ -15816,7 +15832,7 @@
             else Nav.push(new ProfilesScreen());
         });
         // hier statt in der mittleren Karte: die hat auf dem iPhone eine Zeile mehr („Knöpfe im Player“) und müsste sonst scrollen
-        if (HomeTiles.can()) row('hometiles', 'grid', T("Kacheln auf der Startseite"), HomeTiles.label(), function (v) { HomeTiles.open(function () { v.textContent = HomeTiles.label(); }); });
+        if (HomeTiles.can()) row('hometiles', 'grid', T("Kacheln auf der Startseite"), HomeTiles.short(), function (v) { HomeTiles.open(function () { v.textContent = HomeTiles.short(); }); });
         row('parental', 'lock', T("Kinderschutz"), Parental.hasPin() ? T("An · PIN") : T("Aus"), parentalOpen);
         if (OVpn.native()) {
             var vi = OVpn.info();
@@ -18091,7 +18107,7 @@
         },
         /** Alle Live-Kategorien mit Anzahl Sender – antippen zeigt die Sender */
         cats: function () {
-            if (this._cc && this._cc.of === Data.channels) return this._cc.list;
+            if (this._cc && this._cc.of === Data.channels && this._cc.ls === Land.sig()) return this._cc.list;
             var all = EventOver.apply(Hidden.apply(Parental.visible('live', Data.channels || []))), n = {};
             all.forEach(function (c) {
                 if (c.cat) n[c.cat] = (n[c.cat] || 0) + 1;
@@ -18100,7 +18116,7 @@
             var names = [];
             try { names = LiveScreen.prototype.categories.call({}).slice(3); } catch (e) { names = Object.keys(n); }
             var list = names.filter(function (x) { return n[x] > 0; }).map(function (x) { return { name: x, n: n[x] }; });
-            this._cc = { of: Data.channels, list: list, all: all };
+            this._cc = { of: Data.channels, ls: Land.sig(), list: list, all: all };
             return list;
         },
         catBox: function () {
@@ -18120,14 +18136,14 @@
             var scr = this.scr;
             if (this.mode === 'cat' && this.catName) {
                 var nm = this.catName, src = (this._cc && this._cc.of === Data.channels) ? this._cc.all : EventOver.apply(Hidden.apply(Parental.visible('live', Data.channels || [])));
-                if (this._cl && this._cl.name === nm && this._cl.of === Data.channels) return this._cl.list;
+                if (this._cl && this._cl.name === nm && this._cl.of === Data.channels && this._cl.ls === Land.sig()) return this._cl.list;
                 var l = src.filter(function (c) { return c.cat === nm || (c.cx && c.cx.indexOf(nm) >= 0); });
-                this._cl = { name: nm, of: Data.channels, list: l };
+                this._cl = { name: nm, of: Data.channels, ls: Land.sig(), list: l };
                 return l;
             }
             if (this.mode === 'cat') return scr.items;
             var all = EventOver.apply(Hidden.apply(Parental.visible('live', Data.channels || [])));
-            if (this.mode === 'fav') return all.filter(function (c) { return Favs.has('live', c.id); });
+            if (this.mode === 'fav') return LiveScreen.favAll(all).filter(function (c) { return Favs.has('live', c.id); });
             if (!this.q) return [];
             return all.filter(searchMatcher(this.q)).slice(0, 300);
         },
@@ -19615,7 +19631,8 @@
             var fav = Data.channels.filter(function (c) { return Favs.has('live', c.id); });
             if (fav.length && this.items !== fav && !(this.listTitle && /Favorit/.test(this.listTitle))) lists.push({ name: T("★ Favoriten"), items: fav, fav: true });
         } catch (eF) { /* ohne Favoriten */ }
-        if (this.items !== Data.channels && Data.channels.length > this.items.length) lists.push({ name: T("Alle Sender"), items: Data.channels, all: true });
+        var allCh = Land.active('live') ? Parental.visible('live', Data.channels) : Data.channels;       // nur die gewählten Länder
+        if (this.items !== Data.channels && allCh.length > this.items.length) lists.push({ name: T("Alle Sender"), items: allCh, all: true });
         this.zapLists = lists;
         this.zapCat = 0;
         this.zapIndex = this.index;
