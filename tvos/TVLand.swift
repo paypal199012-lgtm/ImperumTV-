@@ -280,7 +280,24 @@ private func pickButton(_ title: String, gold: Bool, _ action: @escaping () -> V
         .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: gold ? UI.tan(0.55) : .white.opacity(0.1), ring: false, solid: true))
 }
 
+/// Einmalige Frage nach dem Start: „Welche Länder schaust du?“ (wie auf Android). Wer schon gewählt hat, wird nicht gefragt.
+@MainActor
+enum LandAsk {
+    static var asked: Bool {
+        get { UserDefaults.standard.bool(forKey: "tv.landAsk") }
+        set { UserDefaults.standard.set(newValue, forKey: "tv.landAsk") }
+    }
+    static func open(_ store: TVStore) -> Bool { !asked && store.lands.isEmpty && !Profiles.isKids && store.hasSource }
+    static func text(_ lands: [String]) -> String {
+        if lands.isEmpty { return "Alle Länder bleiben sichtbar. Auswählen kannst du jederzeit hier:\nEinstellungen → Länder" }
+        let n = lands.count > 6 ? "\(lands.count) Länder" : lands.map { Land.name($0) }.joined(separator: ", ")
+        return "Live TV zeigt jetzt: \(n). Ändern kannst du das jederzeit hier:\nEinstellungen → Länder"
+    }
+}
+
 struct LandsScreen: View {
+    /// einmalige Frage nach dem Start: anderer Hinweis, danach das Fenster „wo finde ich das wieder“
+    var ask = false
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var nav: Nav
     @FocusState private var focus: String?
@@ -317,7 +334,8 @@ struct LandsScreen: View {
             }
             .padding(.top, 14)
             .focusSection()
-            Text("Kategorien ohne Land im Namen und deine Favoriten bleiben immer sichtbar.")
+            Text(ask ? "Hake alle Länder an, die du schaust, und drück dann „Fertig“ oder die Zurück-Taste."
+                 : "Kategorien ohne Land im Namen und deine Favoriten bleiben immer sichtbar.")
                 .font(UI.font(21)).foregroundColor(UI.muted).padding(.top, 20)
         }
         .frame(width: 1920, height: 1080)
@@ -325,6 +343,13 @@ struct LandsScreen: View {
         .onAppear {
             list = store.landCounts()
             if let f = list.first?.id { DispatchQueue.main.async { focus = "land-" + f } }
+        }
+        .onDisappear {
+            guard ask else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)          // erst wenn die Startseite wieder steht
+                if nav.top == .home { store.landNote = true }
+            }
         }
     }
 

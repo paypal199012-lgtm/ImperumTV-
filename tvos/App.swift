@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, homeTiles, hidden, ownColor
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, landsAsk, homeTiles, hidden, ownColor
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -115,6 +115,13 @@ struct RootView: View {
         } message: {
             Text("Beginnt gerade auf \(reminders.due?.chName ?? "").")
         }
+        // Nach der einmaligen Frage „Welche Länder schaust du?“: zeigen, wo man es später ändert
+        .alert(store.lands.isEmpty ? "Alles bleibt, wie es ist" : "Deine Länder sind gespeichert", isPresented: $store.landNote) {
+            Button("Verstanden", role: .cancel) {}
+            Button("Einstellung zeigen") { nav.lastFocus["settings"] = "Länder"; nav.push(.settings) }
+        } message: {
+            Text(LandAsk.text(store.lands))
+        }
         // Abgleich „Weiterschauen/Gesehen“: App wieder vorn, Startseite, Weiterschauen (höchstens einmal pro Minute)
         .onChange(of: phase) { _, p in
             if p == .active { engine.toForeground() } else if p == .background { engine.toBackground() }
@@ -187,6 +194,7 @@ struct RootView: View {
         case .catchup(let ch): CatchupScreen(channel: ch)
         case .account: AccountScreen()
         case .lands: LandsScreen()
+        case .landsAsk: LandsScreen(ask: true)
         case .homeTiles: HomeTilesScreen()
         case .hidden: HiddenScreen()
         case .ownColor: OwnColorScreen()
@@ -234,6 +242,9 @@ struct RootView: View {
         case "guide": nav.reset(.home); nav.push(.settings); nav.push(.guide)
         case "lands": store.lands = []; nav.reset(.home); nav.push(.settings); nav.push(.lands)
         case "landsan": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.settings); nav.push(.lands)
+        case "landsask": store.lands = []; nav.reset(.home); nav.push(.landsAsk)
+        case "landsnote": store.lands = ["DE", "AT"]; nav.reset(.home); store.landNote = true
+        case "landsset": nav.reset(.home); nav.lastFocus["settings"] = "Länder"; nav.push(.settings)
         case "landslive": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.live)
         case "hidden":
             store.lands = []

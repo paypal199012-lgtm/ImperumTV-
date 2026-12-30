@@ -180,6 +180,8 @@ final class TVStore: ObservableObject {
     @Published var lands: [String] = (UserDefaults.standard.stringArray(forKey: "tv.lands") ?? []) {
         didSet { UserDefaults.standard.set(lands, forKey: "tv.lands"); unlockTick += 1 }
     }
+    /// Hinweis nach der einmaligen Länder-Frage offen (siehe LandAsk)
+    @Published var landNote = false
     /// Zählt jede neue Liste (für die gemerkten gefilterten Listen)
     var landGen = 0
     private var countMemo: (gen: Int, n: [String: Int]) = (-1, [:])

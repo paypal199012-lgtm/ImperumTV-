@@ -7,6 +7,8 @@ struct HomeScreen: View {
     @FocusState private var focus: String?
     /// Kachel wurde lange gedrückt: das Loslassen soll sie nicht zusätzlich öffnen
     @State private var held = false
+    @State private var movedAt = Date()
+    @Environment(\.scenePhase) private var phase
 
     private var tiles: [HomeTile] {
         let on = HomeTiles.current
@@ -52,7 +54,24 @@ struct HomeScreen: View {
         }
         .frame(width: 1920, height: 1080)
         .defaultFocus($focus, nav.lastFocus["home"] ?? "live")
-        .onChange(of: focus) { _, f in if let f = f { nav.lastFocus["home"] = f } }
+        .onChange(of: focus) { _, f in if let f = f { nav.lastFocus["home"] = f; movedAt = Date() } }
+        .task { await askLands() }
+    }
+
+    /// „Welche Länder schaust du?“: einmal von selbst, wenn die Startseite ruhig steht und nichts anderes offen ist
+    private func askLands() async {
+        guard !TVStore.testMode else { return }
+        for i in 0..<600 {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if Task.isCancelled || !LandAsk.open(store) { return }
+            guard i >= 3, nav.top == .home, !store.loading, Date().timeIntervalSince(movedAt) > 1.5, phase == .active,
+                  DevCheck.done || i > 25, !RemoteHelp.shared.asking, !Backup.shared.askPending, Backup.shared.choice == nil, Reminders.shared.due == nil,
+                  !store.live.isEmpty else { continue }
+            guard store.landCounts().count > 1 else { return }           // nichts zu wählen
+            LandAsk.asked = true
+            nav.push(.landsAsk)
+            return
+        }
     }
 
     private func circle(_ key: String, _ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {

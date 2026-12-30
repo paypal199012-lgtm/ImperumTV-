@@ -336,7 +336,12 @@ struct SettingsScreen: View {
             }
         }
         .frame(width: 1920, height: 1080)
-        .defaultFocus($focus, "Live-Format")
+        .defaultFocus($focus, nav.lastFocus["settings"] ?? "Live-Format")
+        .onAppear {
+            guard let f = nav.lastFocus["settings"] else { return }      // z. B. von der Länder-Frage direkt zur Zeile „Länder“
+            nav.lastFocus["settings"] = nil
+            DispatchQueue.main.async { focus = f }
+        }
     }
 
     // MARK: Kopfkarte
