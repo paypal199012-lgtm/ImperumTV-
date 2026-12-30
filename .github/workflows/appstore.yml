@@ -41,13 +41,12 @@ jobs:
     runs-on: ${{ inputs.rechner || 'macos-15-intel' }}   # ist einer nicht verfügbar: beim Start einen anderen wählen
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.25'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.26'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Neuer Start-Bildschirm: In drei Schritten zu deiner eigenen Wiedergabeliste – „Website öffnen“ mit einem Tipp, Gerätedaten werden automatisch übernommen.
-        • Klarer erklärt: ImperumTV ist ein Player für deine eigene Liste (Link oder Zugang mit Server, Benutzername und Passwort).
-        • Mac, iPad und iPhone: Filme und Serien mit Maus oder Finger direkt auf der Leiste spulen – klicken springt an die Stelle, ziehen zeigt das Ziel.
-        • Mac: Der Mauszeiger verschwindet beim Schauen nach drei Sekunden und kommt beim Bewegen sofort zurück.
-        • Mac: Während ein Sender oder Film läuft, geht der Bildschirm nicht mehr von selbst aus.
+        • Länder wählen: Zeig nur Sender, Filme und Serien aus den Ländern, die du schaust. Deine Favoriten bleiben immer sichtbar.
+        • Startseite selbst einrichten: Halte eine kleine Kachel gedrückt und wähle, welche du sehen möchtest.
+        • iPhone und iPad: Langes Drücken funktioniert jetzt überall – zum Beispiel, um Favoriten zu merken oder Kategorien auszublenden.
+        • Einstellungen übersichtlicher, „Was kann ImperumTV?“ auf dem neuesten Stand.
         • Fehlerbehebungen und Verbesserungen.
     steps:
       - uses: actions/checkout@v4
