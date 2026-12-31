@@ -3429,6 +3429,7 @@
         },
         /** Sender/Film spielt nicht: Name und Fehler (ohne Adresse und Zugangsdaten), je Sender nur einmal */
         player: function (item, msg) {
+            try { AppReview.bad(); } catch (eB) { /* egal */ }
             if (!item) return;
             var key = 'p:' + item.type + ':' + item.id + ':' + msg;
             if (this.sent[key] || this.count >= 15) return;
@@ -3439,6 +3440,7 @@
         /** Sender hing (Bild stand, Verbindung weg …): je Sender höchstens einmal pro Minute, max. 20 pro Start */
         stallAt: {}, stalls: 0,
         stall: function (item, what, since) {
+            try { AppReview.bad(); } catch (eB) { /* egal */ }
             if (!item) return;
             var k = item.type + ':' + item.id, now = Date.now();
             if (this.stallAt[k] && now - this.stallAt[k] < 60000) return;
@@ -3785,6 +3787,7 @@
             var first = Storage.get('firstUseAt', 0), now = Date.now();
             if (!first) { Storage.set('firstUseAt', now); return false; }
             if (now - first < this.DAYS * 864e5) return false;
+            if (now - (Storage.get('arAt', 0) || 0) < 3 * 864e5) return false;      // gerade erst um Sterne im App Store gebeten
             return now >= (Storage.get('surveyNext', 0) || 0);
         },
         /** Nach dem Start in Ruhe fragen (Startseite, kein Fenster, nichts im Vollbild) */
@@ -3865,6 +3868,59 @@
                 Storage.set('surveyNext', Date.now() + 864e5);
                 toast(T("Keine Verbindung – wir fragen morgen nochmal."), 5000);
             });
+        }
+    };
+
+    /**
+     * Bitte um Sterne im App Store (nur iPhone, iPad und Mac aus dem App Store).
+     * Das Fenster kommt von Apple selbst: Apple entscheidet, ob es wirklich erscheint (höchstens dreimal im Jahr je Kunde),
+     * und verrät der App nicht, ob oder wie bewertet wurde. Deshalb fragen wir selten und nur im guten Moment:
+     * frühestens nach 3 Tagen, nach 3 Abenden ohne Hänger, nie während der Wiedergabe, nie im Kinder-Profil.
+     * Es wird NICHT vorher gefragt, ob die App gefällt (nur Zufriedene weiterzuschicken verbietet Apple).
+     */
+    var AppReview = {
+        DAYS: 3, GOOD: 3, MIN: 20 * 60000, PAUSE: 122 * 864e5,
+        available: function () { return !!(AB && typeof AB.requestReview === 'function'); },
+        /** Player geht auf: mitzählen, wie lange wirklich etwas läuft (Pause und App im Hintergrund zählen nicht) */
+        watch: function (p) {
+            if (!this.available() || p._rvT) return;
+            p._rvMs = 0; p._rvBad = false;
+            p._rvT = setInterval(function () { try { if (!document.hidden && Player.isPlaying()) p._rvMs += 15000; } catch (e) { /* egal */ } }, 15000);
+        },
+        /** Hänger oder Fehler: dieser Abend zählt nicht */
+        bad: function () { var p = Nav.top(); if (p instanceof PlayerScreen) p._rvBad = true; },
+        /** Player geht zu: lief es mindestens 20 Minuten ohne Hänger? */
+        seen: function (p, now) {
+            if (!p || !p._rvT) return;
+            clearInterval(p._rvT); p._rvT = null;
+            now = now || Date.now();
+            var good = p._rvMs >= this.MIN && !p._rvBad;
+            if (!good || Profiles.isKids()) return;
+            var n = (Storage.get('arGood', 0) || 0) + 1;
+            Storage.set('arGood', n);
+            if (this.due(n, now)) this.later();
+        },
+        due: function (n, now) {
+            var first = Storage.get('firstUseAt', 0) || 0;
+            if (!first) { Storage.set('firstUseAt', now); return false; }
+            if (now - first < this.DAYS * 864e5 || n < this.GOOD) return false;
+            if (now - (Storage.get('arAt', 0) || 0) < this.PAUSE) return false;
+            // nicht kurz nach der eigenen Umfrage (die merkt sich „in 7 Tagen nochmal“)
+            return now - ((Storage.get('surveyNext', 0) || 0) - 7 * 864e5) >= 3 * 864e5;
+        },
+        /** Warten, bis der Kunde wieder in Ruhe auf einer Seite steht */
+        later: function () {
+            var self = this, tries = 0;
+            clearTimeout(this.t);
+            this.t = setTimeout(function check() {
+                if (++tries > 30) return;                                    // nach einer Minute nicht mehr: dann beim nächsten Mal
+                var top = Nav.top();
+                if (!top || top instanceof PlayerScreen) return;             // schaut schon wieder: nicht stören
+                if (Modal.node || document.hidden || Date.now() - (Nav.userAt || 0) < 2500) { self.t = setTimeout(check, 2000); return; }
+                Storage.set('arAt', Date.now());
+                Storage.set('arGood', 0);
+                try { AB.requestReview(); } catch (e) { /* egal */ }
+            }, 2500);
         }
     };
 
@@ -18602,6 +18658,7 @@
         this.ui = $('#player-ui');
         this.ui.classList.remove('hidden');
         if (this.kind !== 'live') this.focusKey = 'pl-play';   // Film/Folge startet mit Fokus auf Pause/Play (nicht auf Spulen/Zurück)
+        try { AppReview.watch(this); } catch (eR) { /* egal */ }
         this.start();
         this.showOverlay(this.kind === 'live' ? 2000 : 0);   // Sender gewählt: Name kurz zeigen, dann freies Bild
         var self = this;
@@ -19191,6 +19248,7 @@
     };
     /** Hänger mitzählen: 3 in 5 Minuten → Ersatzsender versuchen */
     PlayerScreen.prototype.noteStall = function () {
+        this._rvBad = true;
         if (this.kind !== 'live') {
             // Film/Folge: Bild bleibt wiederholt stehen (z. B. große MKV-Dateien, 30+ Mbit/s) → mit VLC an derselben Stelle weiter
             var nowV = Date.now();
@@ -19217,6 +19275,7 @@
     };
     /** Kurze Hänger (2–8 s, erholt sich von selbst): 3 in 5 Minuten → Ersatzsender */
     PlayerScreen.prototype.noteShort = function () {
+        this._rvBad = true;
         if (this.kind !== 'live') return false;
         var now = Date.now();
         if (this.lastShort && now - this.lastShort < 3000) return false;     // derselbe Hänger doppelt gemeldet
@@ -20266,6 +20325,7 @@
         return false;
     };
     PlayerScreen.prototype.hide = function () {
+        try { AppReview.seen(this); } catch (eR) { /* egal */ }
         TvCast.note(null);
         Quiet.set(false);
         clearTimeout(this.t407);

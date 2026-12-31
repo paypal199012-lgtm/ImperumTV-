@@ -6,6 +6,7 @@ import AVKit
 import CoreImage
 import VideoToolbox
 import MobileVLCKit
+import StoreKit
 
 // =====================================================================
 // ImperumTV fürs iPhone mit derselben Oberfläche wie Android/Fire TV:
@@ -326,6 +327,9 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             }
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = (a.first as? Bool) ?? true
         case "hidePointer": hideMacPointer()
+        // Bitte um Sterne im App Store: Fenster von Apple. Ob es erscheint, entscheidet Apple (höchstens dreimal im Jahr).
+        case "requestReview":
+            if let sc = view.window?.windowScene, sc.activationState == .foregroundActive { StoreKit.AppStore.requestReview(in: sc) }   // „StoreKit.“: AppStore heißt hier auch unsere eigene Klasse
         case "openUrl": if let u = URL(string: s(0)) { UIApplication.shared.open(u) }
         case "liveCatchUp": player.catchUpLive()
         case "setVolume": player.setVolume(Float(max(0, min(1, d(0)))))
@@ -535,6 +539,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             videoFrame: function (w, q) { post('videoFrame', [w, q]); },
             keepAwake: P('keepAwake'),
             hidePointer: P('hidePointer'),
+            requestReview: P('requestReview'),
             openUrl: P('openUrl'),
             liveBehindMs: function () { return S.lb || 0; },
             liveCatchUp: function () { if (!(S.lb > 0)) return false; S.lb = 0; post('liveCatchUp'); return true; },
