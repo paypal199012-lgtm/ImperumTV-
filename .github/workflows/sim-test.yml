@@ -1,73 +1,14 @@
 name: Simulator-Test (Oberfläche wie Android)
-
-permissions:
-  contents: write
-
 on:
   workflow_dispatch:
-  push:
-    branches: [web-ui]
-    paths-ignore:
-      - 'tvos/**'
-      - '.github/workflows/tvos-sim.yml'
-      - '.github/workflows/appstore-tv.yml'
-      - '.github/workflows/appstore.yml'
-
 jobs:
-  sim:
-    runs-on: macos-15-intel
+  air:
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - run: pod install
-      - name: Demo für den Test einschalten
-        run: |
-          sed -i '' 's/ENABLED: false/ENABLED: true/' www/js/app.js
-          cp test/demo-test.js www/demo-test.js
-      - name: Für den Simulator bauen
-        run: |
-          xcodebuild -workspace IPTVPlayer.xcworkspace -scheme IPTVPlayer -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            SWIFT_ENABLE_EXPLICIT_MODULES=NO _EXPERIMENTAL_SWIFT_EXPLICIT_MODULES=NO build > build.log 2>&1
-      - name: Fehler anzeigen
-        if: failure()
-        run: |
-          grep -E "error:" build.log | sort -u | head -60
-          tail -30 build.log
-      - name: Im Simulator starten und Bildschirmfotos machen
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']))")
-          echo "Gerät: $UDID"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          APP=$(find build/Build/Products -name "IPTVPlayer.app" -maxdepth 3 | head -1)
-          xcrun simctl install "$UDID" "$APP"
-          BID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
-          SIMCTL_CHILD_IMPTV_TEST=1 xcrun simctl launch "$UDID" "$BID"
-          mkdir -p shots
-          for n in $(seq -w 1 32); do sleep 15; xcrun simctl io "$UDID" screenshot shots/bild-$n.png || true; done
-          DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data) && cp "$DATA"/Documents/*.png shots/ 2>/dev/null || true
-          xcrun simctl spawn "$UDID" log show --last 10m --predicate 'process == "IPTVPlayer"' --style compact > shots/log-all.txt 2>&1 || true
-          grep "ImperumTV-Web" shots/log-all.txt > shots/log.txt || true
-          grep -E "TEST|Player-Ereignis" shots/log.txt > shots/test.txt || true
-          sed 's/.*\[ImperumTV-Web\] //' shots/test.txt || true
-          ls -la "$APP/www" "$APP/www/js" >> shots/log.txt 2>&1 || true
-      - name: Bilder in den Zweig legen (zum Ansehen)
-        if: always()
-        run: |
-          rm -rf sim-shots && mkdir -p sim-shots && cp -f shots/* sim-shots/ 2>/dev/null || true
-          grep -E "error:" build.log | sort -u | head -80 > sim-shots/build-errors.txt || true
-          git config user.name "sim-bot"; git config user.email "sim-bot@users.noreply.github.com"
-          git add -A sim-shots && git commit -m "Simulator-Bilder [skip ci]" || true
-          for i in 1 2 3 4 5; do git pull --rebase -q origin web-ui && git push -q && break; sleep 8; done || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sim-shots
-          path: |
-            shots
-            build.log
+      - run: |
+          cd test/airhls
+          swiftc -swift-version 5 -O ../../AirHLS.swift main.swift -o airtest
+          python3 server.py & sleep 1
+          ./airtest http://127.0.0.1:8099/live/a/b/1.ts
