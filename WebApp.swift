@@ -114,6 +114,8 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         edge.delegate = self
         view.addGestureRecognizer(edge)   // am Bildschirmrand (neben der Oberfläche)
 
+        // Mitlesen fürs „Gemeinsam schauen“ gilt nur, solange eine Runde läuft: blieb der Schalter an (App dabei beendet), erzwang er dauerhaft VLC
+        SyncTap.enabled = false
         player.emit = { [weak self] name, value in self?.emit(name, value) }
         web.load(URLRequest(url: URL(string: AppScheme.name + "://app/index.html")!))
 
@@ -720,10 +722,24 @@ final class NativePlayer {
     /// Adressen, die der Apple-Player bei AirPlay nicht öffnen konnte (dort bleibt es bei VLC, nur Ton)
     private var airBad = Set<URL>()
     private var airTries = 0
+    /// Live-Sender auch ohne „/live/“ in der Adresse (Listen als Link: …/benutzer/passwort/123 oder …/123.ts)
+    private func liveLike(_ u: URL) -> Bool {
+        if isLive { return true }
+        let p = u.path.lowercased(), ext = u.pathExtension.lowercased()
+        if ["/movie/", "/series/", "/timeshift/"].contains(where: { p.contains($0) }) { return false }
+        return ext == "ts" || ext == "m3u8" || (ext.isEmpty && Int(u.lastPathComponent) != nil)
+    }
+    /// Adresse für den Apple-Player: Live als HLS (.m3u8), alles andere unverändert
+    private func avURL(_ u: URL) -> URL {
+        let ext = u.pathExtension.lowercased()
+        if ext == "ts" && (isLive || (airWant && liveLike(u))) { return Self.asHLS(u) }
+        if ext.isEmpty && airWant && liveLike(u) { return u.appendingPathExtension("m3u8") }
+        return u
+    }
     private func airCan(_ u: URL) -> Bool {
         let ext = u.pathExtension.lowercased()
         if airBad.contains(u) || (isLive && SyncTap.enabled) { return false }
-        return isLive || !["mkv", "avi", "wmv", "flv", "divx", "webm", "ts"].contains(ext)
+        return liveLike(u) || !["mkv", "avi", "wmv", "flv", "divx", "webm", "ts"].contains(ext)
     }
 
     // ---------- AirPlay: kommt das Bild wirklich am Fernseher an? ----------
@@ -744,7 +760,7 @@ final class NativePlayer {
                 guard let self = self else { return }
                 self.av.allowsExternalPlayback = true
                 guard self.active, !self.useVLC, self.original == u else { return }
-                self.playAV(self.isLive && u.pathExtension.lowercased() == "ts" ? Self.asHLS(u) : u)
+                self.playAV(self.avURL(u))
                 self.airCheck()
             }
         }
@@ -854,8 +870,11 @@ final class NativePlayer {
         let air = airWant && airCan(url)
         let wantVLC = probe || vlcOnly || (!forceAVNext && !air && (forceVLCNext || eng == "vlc" || (!isLive && eng != "apple" && ext == "ts")))
         if !vlcOnly && !air && (forceAVNext || (eng == "apple" && !forceVLCNext)) { triedVLC = true }   // ausdrücklich Apple-Player: nicht still auf VLC wechseln
+        if airWant && wantVLC {
+            emit?("airinfo", "bleibt bei VLC · live \(isLive ? "ja" : "nein")/\(liveLike(url) ? "ja" : "nein") · Endung \(ext.isEmpty ? "keine" : ext) · Mitlesen \(SyncTap.enabled ? "an" : "aus") · schon gescheitert \(airBad.contains(url) ? "ja" : "nein")")
+        }
         forceVLCNext = false; forceAVNext = false
-        if wantVLC { playVLC(url) } else { playAV(isLive && ext == "ts" ? Self.asHLS(url) : url) }
+        if wantVLC { playVLC(url) } else { playAV(avURL(url)) }
     }
 
     /// Live-Sender: der iPhone-Player kann HLS (.m3u8), aber keinen direkten TS-Strom
@@ -917,7 +936,7 @@ final class NativePlayer {
                 airTries += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     guard let self = self, self.active, !self.useVLC, self.original == u else { return }
-                    self.playAV(self.isLive && u.pathExtension.lowercased() == "ts" ? Self.asHLS(u) : u)
+                    self.playAV(self.avURL(u))
                 }
                 return
             }

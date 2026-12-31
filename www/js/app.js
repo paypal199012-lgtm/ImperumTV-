@@ -18360,6 +18360,7 @@
             if (!vlc()) { pick(); return; }
             // VLC kann kein AirPlay-Bild: zuerst mit dem Apple-Player öffnen und erst dann die Fernseher zeigen –
             // sonst erkennt iOS nur Ton und behandelt den Fernseher wie einen Lautsprecher
+            try { if (AB.setPtsProbe && !Party.active()) AB.setPtsProbe(false); } catch (e1) { /* egal */ }
             try { if (AB.airplayPrep) AB.airplayPrep(); else AB.setNextEngine('apple'); } catch (e2) { /* egal */ }
             toast(T("AirPlay: Der Sender startet mit dem Apple-Player neu, damit das Bild zum Fernseher kommt."), 6000);
             if (scr.kind !== 'live') { var pos = Math.max(Player.current() || 0, scr.lastTime || 0); if (pos > 5) scr.startAt = pos; }
@@ -18368,7 +18369,7 @@
             (function wait() {
                 if (Nav.top() !== scr) return;
                 var ms = Date.now() - t0;
-                if (ms > 1500 && Player.gotReady) { if (vlc()) self.airFail('Format'); else pick(); return; }
+                if (ms > 1500 && Player.gotReady) { if (vlc()) self.airFail('VLC blieb aktiv'); else pick(); return; }
                 if (ms > 14000) { pick(); return; }
                 setTimeout(wait, 300);
             })();
