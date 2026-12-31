@@ -34,6 +34,8 @@ struct Episode: Identifiable, Hashable {
     let title: String
     let url: URL
     let image: URL?
+    /// Wann der Anbieter die Folge in die Liste gestellt hat (Sekunden, 0 = unbekannt)
+    var added: Int = 0
 
     var asChannel: Channel {
         Channel(id: Int(id) ?? number, name: title, url: url, logo: image, group: nil)
@@ -76,6 +78,16 @@ struct EPGEntry: Identifiable, Hashable {
 }
 
 /// Zusatzinfos zu Filmen und Serien
+/// Zeitstempel des Anbieters („added“)
+enum AddedTime {
+    /// Sekunden; 0, wenn er fehlt oder Unsinn ist (vor 2005, in der Zukunft). Manche Anbieter schicken Millisekunden.
+    static func clean(_ value: Any?, now: Date = Date()) -> Int {
+        guard let v = value, !(v is NSNull), let d = Double("\(v)".trimmingCharacters(in: .whitespaces)), d.isFinite, d > 0, d < 1e15 else { return 0 }
+        let n = d > 1e11 ? d / 1000 : d, t = now.timeIntervalSince1970
+        return n >= 1_104_537_600 && n <= t + 86_400 ? Int(min(n, t)) : 0
+    }
+}
+
 struct MediaInfo {
     var plot: String?
     var genre: String?
@@ -90,6 +102,8 @@ struct MediaInfo {
     var score: Double = 0
     /// YouTube-Kennung des Trailers
     var trailer: String?
+    /// Wann der Anbieter den Film in die Liste gestellt hat (Sekunden, 0 = unbekannt)
+    var added: Int = 0
 
     var metaLine: String {
         [year, duration, genre].compactMap { $0 }.joined(separator: " · ")

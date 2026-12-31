@@ -359,7 +359,7 @@ struct XtreamAPI {
                 if let info = ep["info"] as? [String: Any], let img = info["movie_image"] as? String, !img.isEmpty {
                     image = URL(string: img)
                 }
-                result.append(Episode(id: id, season: season, number: number, title: title, url: url, image: image))
+                result.append(Episode(id: id, season: season, number: number, title: title, url: url, image: image, added: AddedTime.clean(ep["added"])))
             }
         }
         let sorted = result.sorted { ($0.season, $0.number) < ($1.season, $1.number) }
@@ -370,7 +370,9 @@ struct XtreamAPI {
     func vodInfo(vodId: Int) async throws -> MediaInfo {
         let data = try await request(action: "get_vod_info", extra: ["vod_id": String(vodId)])
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        return Self.parseInfo(json?["info"] as? [String: Any])
+        var info = Self.parseInfo(json?["info"] as? [String: Any])
+        info.added = AddedTime.clean((json?["movie_data"] as? [String: Any])?["added"])
+        return info
     }
 
     static func parseInfo(_ dict: [String: Any]?) -> MediaInfo {

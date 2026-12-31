@@ -1,5 +1,36 @@
 import SwiftUI
 
+/// „Hinzugefügt: gestern“ – wann der Anbieter Filme und Serien in die Liste gestellt hat (wie auf Android)
+enum AddedText {
+    private static let fmt: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "de_DE"); f.dateFormat = "d.M.yyyy"
+        return f
+    }()
+    /// „heute“, „gestern“ oder „4.11.2026“
+    static func day(_ ts: Int) -> String {
+        fmt.timeZone = TVTime.zone
+        let now = TVTime.now, s = fmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts)))
+        if s == fmt.string(from: now) { return "heute" }
+        if s == fmt.string(from: now.addingTimeInterval(-86_400)) { return "gestern" }
+        return s
+    }
+    static func movie(_ m: TVItem, _ info: MediaInfo?) -> String {
+        let a = AddedTime.clean(m.added), t = a > 0 ? a : (info?.added ?? 0)
+        return t > 0 ? "Hinzugefügt: " + day(t) : ""
+    }
+    /// Aus den Zeiten der Folgen. Fehlen die, bleibt nur die letzte Änderung der Serie („last_modified“) – das ist nicht der Tag,
+    /// an dem sie dazukam, deshalb dann „Zuletzt ergänzt“.
+    static func series(_ s: TVItem, _ episodes: [Episode]) -> String {
+        let l = episodes.map(\.added).filter { $0 > 0 }
+        if let a = l.min(), let b = l.max(), l.count == episodes.count {
+            let x = day(a), y = day(b)
+            return "Hinzugefügt: " + x + (x != y ? " · Neueste Folge: " + y : "")
+        }
+        let c = AddedTime.clean(s.added), t = c > 0 ? c : (l.max() ?? 0)
+        return t > 0 ? "Zuletzt ergänzt: " + day(t) : ""
+    }
+}
+
 /// Film-Detailseite wie auf Android: Hintergrund, Plakat, Titel, Jahr · Länge · Genre, Bewertung, Beschreibung, Knöpfe
 struct MovieDetailScreen: View {
     let movie: TVItem
@@ -35,6 +66,10 @@ struct MovieDetailScreen: View {
                         Text(meta).font(UI.font(26)).foregroundColor(Color(rgb: 0xd6d1c6))
                     } else if let y = movie.year {
                         Text(String(y)).font(UI.font(26)).foregroundColor(Color(rgb: 0xd6d1c6))
+                    }
+                    let added = AddedText.movie(movie, info)
+                    if !added.isEmpty {
+                        Text(added).font(UI.font(26)).foregroundColor(.white.opacity(0.7)).lineLimit(1).fixedSize()
                     }
                 }
                 if loading {

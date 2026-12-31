@@ -41,14 +41,10 @@ jobs:
   upload:
     runs-on: ${{ inputs.rechner || 'macos-15-intel' }}
     env:
-      TV_VERSION: '1.17'
+      TV_VERSION: '1.18'
       WHATS_NEW: |
-        • Länder wählen: Nach dem Start fragt ImperumTV einmal, welche Länder du schaust. Live TV zeigt dann nur diese Sender, deine Favoriten bleiben. Später änderbar unter Einstellungen → Länder.
-        • Startseite selbst einrichten: Drück lange auf eine kleine Kachel und wähle, welche du sehen möchtest.
-        • Kategorien ausblenden und unter „Ausgeblendet“ jederzeit wieder zurückholen.
-        • Einstellungen übersichtlicher, „Was kann ImperumTV?“ mit neuen Symbolen und Texten.
-        • Filme und Serien gehen zuverlässig an deiner Stelle weiter, Live TV reagiert schneller.
-        • Fehlerbehebungen und Verbesserungen.
+        • Filme und Serien: Auf der Seite steht jetzt, wann dein Anbieter sie hinzugefügt hat. Bei Serien siehst du auch den Tag der neuesten Folge, wenn der Anbieter ihn mitschickt.
+        • Kleine Verbesserungen.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:
       - uses: actions/checkout@v4

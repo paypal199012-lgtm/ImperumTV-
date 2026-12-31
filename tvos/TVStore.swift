@@ -106,7 +106,7 @@ enum DemoData {
         vod.enumerated().compactMap { i, m in
             guard let file = vodFiles[m.id], let u = URL(string: alt[m.id] ?? films + file) else { return nil }
             let title = m.name.replacingOccurrences(of: #"\s*\(\d{4}\)"#, with: "", options: .regularExpression)
-            return Episode(id: String(301 + i), season: 1, number: i + 1, title: title, url: u, image: nil)
+            return Episode(id: String(301 + i), season: 1, number: i + 1, title: title, url: u, image: nil, added: Int(Date().timeIntervalSince1970) - (40 - i * 12) * 86_400)
         }
     }
 
@@ -370,7 +370,7 @@ final class TVStore: ObservableObject {
         message = nil
         liveCats = DemoData.liveCats; live = DemoData.live
         vodCats = DemoData.vodCats
-        vod = DemoData.vod.map { var m = $0; m.g = GenreMask.mask(DemoData.info[m.id]?.genre); return m }
+        vod = DemoData.vod.map { var m = $0; m.g = GenreMask.mask(DemoData.info[m.id]?.genre); m.added = Int(Date().timeIntervalSince1970) - (m.id - 100) * 5 * 86_400; return m }
         seriesCats = DemoData.seriesCats
         series = DemoData.series.map { var m = $0; m.g = GenreMask.mask("Animation"); return m }
         if Self.env["IMPTV_SCREEN"] == "merge" { live = DemoData.live + DemoData.mergeTest }

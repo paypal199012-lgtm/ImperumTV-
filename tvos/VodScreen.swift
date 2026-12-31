@@ -290,7 +290,11 @@ struct SeriesScreen: View {
                     let score = series.rating > 0 ? series.rating : (info?.score ?? 0)
                     if score > 0 { Text("★ " + String(format: "%.1f", score)).font(UI.font(28, .bold)).foregroundColor(UI.gold2) }
                     let meta = [info?.year ?? series.year.map { String($0) }, info?.genre].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !meta.isEmpty { Text(meta).font(UI.font(28)).foregroundColor(UI.gold) }
+                    if !meta.isEmpty { Text(meta).font(UI.font(28)).foregroundColor(UI.gold).lineLimit(1) }
+                    let added = loading ? "" : AddedText.series(series, episodes)
+                    if !added.isEmpty {
+                        Text(added).font(UI.font(28)).foregroundColor(.white.opacity(0.7)).lineLimit(1).fixedSize()
+                    }
                 }
                 if let p = info?.plot, !p.isEmpty {
                     Text(p).font(UI.font(24)).foregroundColor(.white.opacity(0.85)).lineLimit(2)

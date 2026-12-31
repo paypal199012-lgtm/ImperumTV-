@@ -41,9 +41,9 @@ jobs:
     runs-on: ${{ inputs.rechner || 'macos-15-intel' }}   # ist einer nicht verfügbar: beim Start einen anderen wählen
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
-      APP_VERSION: '1.27'            # neue App-Store-Version: bei jedem Einreichen erhöhen
+      APP_VERSION: '1.28'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
-        • Gefällt dir ImperumTV? Nach ein paar gelungenen Fernsehabenden darf Apple dich ganz selten um eine Bewertung bitten – nie beim Schauen und nie im Kinder-Profil. Das Fenster kannst du einfach schließen.
+        • Filme und Serien: Auf der Seite steht jetzt, wann dein Anbieter sie hinzugefügt hat. Bei Serien siehst du auch den Tag der neuesten Folge, wenn der Anbieter ihn mitschickt.
         • Kleine Verbesserungen.
     steps:
       - uses: actions/checkout@v4
