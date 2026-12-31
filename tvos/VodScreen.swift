@@ -74,6 +74,14 @@ struct VodScreen: View {
     @State private var chooseFor: DupGroup? = nil
     private var dups: MovieDups { MovieDups.shared }
 
+    /// Jahre mit eigener Kategorie (wie iPhone und Android): das laufende. Rund um den Jahreswechsel zwei (31. Dezember bis Ende März) –
+    /// das neue oben, das alte darunter, sonst wäre die Liste an Neujahr fast leer.
+    static func years(_ now: Date = Date()) -> [Int] {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: now)
+        let y = c.year ?? 2027, m = c.month ?? 1
+        return m == 12 && c.day == 31 ? [y + 1, y] : m < 4 ? [y, y - 1] : [y]
+    }
+
     private static let sorts = ["Standard", "Neueste", "A–Z", "Bewertung"]
     private var title: String { kind == .movie ? "Filme" : "Serien" }
 
@@ -96,7 +104,7 @@ struct VodScreen: View {
         case "new":   // immer 150 verschiedene (doppelte Filme zählen einmal)
             prepDups()
             l = Array(dups.collapse(all.sorted { $0.added > $1.added }, kind).prefix(150))
-        case "year": let y = Calendar.current.component(.year, from: Date()); l = all.filter { $0.year == y }
+        case let c where c.hasPrefix("y:"): let y = Int(c.dropFirst(2)) ?? 0; l = all.filter { $0.year == y }
         case let c where c.hasPrefix("g:"):
             let bit = 1 << (Int(c.dropFirst(2)) ?? 0)
             l = all.filter { genres.mask($0, kind, store) & bit != 0 }
@@ -145,7 +153,10 @@ struct VodScreen: View {
                     SectionHead(text: "Neu & Stöbern")
                     if kind == .series { row("neweps", "● Neue Folgen", movieCount(vis.filter { store.newEpisodes.contains($0.id) })) }
                     row("new", "Zuletzt hinzugefügt", nil)
-                    if kind == .movie { row("unseen", "Nicht gesehen", nil) }
+                    if kind == .movie {
+                        ForEach(Self.years(), id: \.self) { y in row("y:\(y)", "Filme \(String(y))", movieCount(vis.filter { $0.year == y })) }
+                        row("unseen", "Nicht gesehen", nil)
+                    }
                     let gc = genres.counts(kind, store.visible(kind), store)
                     if gc.contains(where: { $0 > 0 }) || !genres.progressText.isEmpty {
                         SectionHead(text: "Genres" + (kind == .movie && !genres.progressText.isEmpty ? " · wird ergänzt " + genres.progressText : ""))
@@ -170,7 +181,8 @@ struct VodScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
                 if list.isEmpty {
                     Text(store.catLocked(kind, cat) ? "🔒 Diese Kategorie ist gesperrt. Links auf die Kategorie drücken und PIN eingeben."
-                         : cat == "fav" ? "Noch keine Favoriten. Auf einem Plakat OK lange drücken." : "Nichts gefunden")
+                         : cat == "fav" ? "Noch keine Favoriten. Auf einem Plakat OK lange drücken."
+                         : cat.hasPrefix("y:") && query.isEmpty ? "Dein Anbieter hat keine Filme mit dem Jahr \(String(cat.dropFirst(2))) gekennzeichnet." : "Nichts gefunden")
                         .font(UI.font(28)).foregroundColor(UI.muted).padding(40)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(220), spacing: 22), count: 6), alignment: .leading, spacing: 26) {
