@@ -53,6 +53,8 @@ targets:
           - outplayer
           - nplayer-http
           - nplayer-https
+        # Video-App: AirPlay bietet Fernseher als Bild-Ziel an
+        AVInitialRouteSharingPolicy: LongFormVideo
         UIBackgroundModes:
           - audio
         NSAppTransportSecurity:

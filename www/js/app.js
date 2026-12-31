@@ -6259,6 +6259,7 @@
         },
         emit: function (name, a, b) {
             if (name === 'airroute') { try { TvCast.airRoute(); } catch (eA) { /* egal */ } return; }
+            if (name === 'airinfo') { try { Report.send('cast', 'AirPlay-Stand: ' + a + ' · ' + ((Nav.top() && Nav.top().item && Nav.top().item() || {}).name || '')); } catch (eI) { /* egal */ } return; }
             if (name === 'airfail') { try { TvCast.airFail(a); } catch (eF) { /* egal */ } return; }
             if (name === 'castDevices' || name === 'castResult') { try { TvCast.onEvent(name, a); } catch (eC) { /* egal */ } return; }
             if (this.zap) {
@@ -18353,15 +18354,24 @@
         },
         /** iPhone/iPad: AirPlay-Auswahl von Apple (Smart-TVs von Samsung, LG, Sony … und Apple TV) */
         airplay: function (scr) {
-            try { AB.airplayPick(); } catch (e) { return; }
-            // VLC kann kein AirPlay: Sender mit dem Apple-Player neu öffnen
-            try {
-                if (AB.usingVlc && AB.usingVlc() && AB.setNextEngine) {
-                    AB.setNextEngine('apple');
-                    toast(T("AirPlay: Der Sender startet mit dem Apple-Player neu, damit das Bild zum Fernseher kommt."), 6000);
-                    setTimeout(function () { scr.start(); }, 600);
-                }
-            } catch (e2) { /* egal */ }
+            var self = this;
+            function pick() { try { AB.airplayPick(); } catch (e) { /* egal */ } }
+            function vlc() { try { return !!(AB.usingVlc && AB.usingVlc()); } catch (e) { return false; } }
+            if (!vlc()) { pick(); return; }
+            // VLC kann kein AirPlay-Bild: zuerst mit dem Apple-Player öffnen und erst dann die Fernseher zeigen –
+            // sonst erkennt iOS nur Ton und behandelt den Fernseher wie einen Lautsprecher
+            try { if (AB.airplayPrep) AB.airplayPrep(); else AB.setNextEngine('apple'); } catch (e2) { /* egal */ }
+            toast(T("AirPlay: Der Sender startet mit dem Apple-Player neu, damit das Bild zum Fernseher kommt."), 6000);
+            if (scr.kind !== 'live') { var pos = Math.max(Player.current() || 0, scr.lastTime || 0); if (pos > 5) scr.startAt = pos; }
+            var t0 = Date.now();
+            scr.start();
+            (function wait() {
+                if (Nav.top() !== scr) return;
+                var ms = Date.now() - t0;
+                if (ms > 1500 && Player.gotReady) { if (vlc()) self.airFail('Format'); else pick(); return; }
+                if (ms > 14000) { pick(); return; }
+                setTimeout(wait, 300);
+            })();
         },
         menu: function (scr) {
             var self = this;
