@@ -135,6 +135,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         nc.addObserver(self, selector: #selector(toBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(toForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioRouteChanged), name: AVAudioSession.routeChangeNotification, object: nil)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
@@ -244,6 +245,24 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
                 if self.cutOff && opt.contains(.shouldResume) { self.player.resumeAfterInterruption() }
                 self.cutOff = false
             }
+        }
+    }
+
+    /// AirPlay ein- oder ausgeschaltet (auch übers Kontrollzentrum). VLC kann per AirPlay nur Ton schicken:
+    /// kurz warten (beim Spiegeln des Bildschirms meldet iOS das erst danach), dann öffnet die Oberfläche mit dem Apple-Player neu.
+    private var routeWork: DispatchWorkItem?
+    @objc private func audioRouteChanged() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.routeWork?.cancel()
+            let w = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                let was = self.player.airVideo
+                self.player.updateAir()
+                if self.player.airVideo && !was && self.player.vlcOnAir { self.emit("airroute", nil) }
+            }
+            self.routeWork = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: w)
         }
     }
 
@@ -510,6 +529,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             deviceName: function () { return S.device; },
             deviceMacKey: function () { return S.mk; },
             usingVlc: function () { return !!S.vlcNow; },
+            airOn: function () { return !!S.air; },
             codecCaps: function () { return S.caps || ''; },
             tzMinutes: function () { return S.tz; },
             netInfo: function () { return '{"kbps":' + (S.kbps || 0) + '}'; },
@@ -675,6 +695,24 @@ final class NativePlayer {
     /// Bild läuft gerade per AirPlay auf einem Fernseher
     var onAirPlay: Bool { active && !useVLC && av.isExternalPlaybackActive }
 
+    /// Ton geht gerade per AirPlay an ein anderes Gerät und der Bildschirm wird nicht gespiegelt (beim Spiegeln kommt auch das VLC-Bild an)
+    private(set) var airVideo = false
+    func updateAir() {
+        guard !ProcessInfo.processInfo.isiOSAppOnMac else { return }
+        airVideo = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay } && !UIScreen.main.isCaptured
+        if !airVideo { airBad.removeAll() }
+    }
+    /// Spielt VLC etwas, das der Apple-Player per AirPlay mit Bild schicken könnte?
+    var vlcOnAir: Bool { active && useVLC && original.map { airCan($0) } == true }
+    /// Adressen, die der Apple-Player bei AirPlay nicht öffnen konnte (dort bleibt es bei VLC, nur Ton)
+    private var airBad = Set<URL>()
+    private var airTries = 0
+    private func airCan(_ u: URL) -> Bool {
+        let ext = u.pathExtension.lowercased()
+        if airBad.contains(u) || (isLive && SyncTap.enabled) { return false }
+        return isLive || !["mkv", "avi", "wmv", "flv", "divx", "webm", "ts"].contains(ext)
+    }
+
     /// Anruf/Siri: VLC selbst anhalten (den Apple-Player hält iOS an). true = es lief gerade etwas
     func pauseForInterruption() -> Bool {
         guard active else { return false }
@@ -759,8 +797,12 @@ final class NativePlayer {
         let vlcOnly = !isLive && ["mkv", "avi", "wmv", "flv", "divx", "webm"].contains(ext)
         // TEST Sync-Messung: Live immer mit VLC über den Durchreicher (liest die Zeitmarken mit)
         let probe = isLive && SyncTap.enabled
-        let wantVLC = probe || vlcOnly || (!forceAVNext && (forceVLCNext || eng == "vlc" || (!isLive && eng != "apple" && ext == "ts")))
-        if !vlcOnly && (forceAVNext || (eng == "apple" && !forceVLCNext)) { triedVLC = true }   // ausdrücklich Apple-Player: nicht still auf VLC wechseln
+        // AirPlay: nur der Apple-Player schickt auch das Bild zum Fernseher (VLC: nur Ton)
+        updateAir()
+        airTries = 0
+        let air = airVideo && airCan(url)
+        let wantVLC = probe || vlcOnly || (!forceAVNext && !air && (forceVLCNext || eng == "vlc" || (!isLive && eng != "apple" && ext == "ts")))
+        if !vlcOnly && !air && (forceAVNext || (eng == "apple" && !forceVLCNext)) { triedVLC = true }   // ausdrücklich Apple-Player: nicht still auf VLC wechseln
         forceVLCNext = false; forceAVNext = false
         if wantVLC { playVLC(url) } else { playAV(isLive && ext == "ts" ? Self.asHLS(url) : url) }
     }
@@ -820,6 +862,21 @@ final class NativePlayer {
 
     /// Der iPhone-Player kann es nicht: einmal still mit VLC versuchen (VLC kann mehr Formate)
     private func avFailed(_ msg: String) {
+        if airVideo, let u = original, airCan(u) {
+            // Oft ist nur die alte Verbindung beim Anbieter noch belegt: zweimal kurz warten und neu versuchen
+            if airTries < 2 {
+                airTries += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                    guard let self = self, self.active, !self.useVLC, self.original == u else { return }
+                    self.playAV(self.isLive && u.pathExtension.lowercased() == "ts" ? Self.asHLS(u) : u)
+                }
+                return
+            }
+            airBad.insert(u)
+            playVLC(u)
+            emit?("airfail", msg)
+            return
+        }
         if !triedVLC, let u = original {
             triedVLC = true
             playVLC(u)
@@ -1088,7 +1145,7 @@ final class NativePlayer {
                 }
             }
         }
-        var out: [String: Any] = ["vw": vw, "vh": vh, "fps": fps, "playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "lb": liveBehindMs(),
+        var out: [String: Any] = ["vw": vw, "vh": vh, "fps": fps, "playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "air": airVideo, "lb": liveBehindMs(),
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
         // TEST Sync-Messung: Zeitmarke des gezeigten Bildes ≈ erste PCR + VLC-Zeit
         if SyncTap.enabled {
