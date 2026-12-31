@@ -92,7 +92,7 @@ final class PlayerEngine: ObservableObject {
             guard vlc.hasVideoOut else { return nil }
             let s = vlc.videoSize
             guard s.width > 0, s.height > 0 else { return nil }
-            return (Int(s.width), Int(s.height), 0)
+            return (s.width.isFinite ? Int(s.width) : 0, s.height.isFinite ? Int(s.height) : 0, 0)
         }
         guard let it = player.currentItem else { return nil }
         let s = it.presentationSize
@@ -100,7 +100,7 @@ final class PlayerEngine: ObservableObject {
         var fps = 0
         if let at = it.tracks.first(where: { $0.assetTrack?.mediaType == .video })?.assetTrack,
            at.nominalFrameRate.isFinite, at.nominalFrameRate > 1 { fps = Int(at.nominalFrameRate.rounded()) }
-        return (Int(s.width), Int(s.height), fps)
+        return (s.width.isFinite ? Int(s.width) : 0, s.height.isFinite ? Int(s.height) : 0, fps)
     }
 
     /// Formate, die der Apple-Player nicht kann
@@ -137,7 +137,8 @@ final class PlayerEngine: ObservableObject {
         #if canImport(TVVLCKit)
         if usingVLC, let m = vlc.media {
             let st = (m as NSObject).value(forKey: "stats") as? [String: Any]
-            return ((st?["inputBitrate"] as? NSNumber)?.doubleValue ?? 0) * 8
+            let b = (st?["inputBitrate"] as? NSNumber)?.doubleValue ?? 0
+            return b.isFinite && b > 0 && b < 125 ? b * 8 : 0          // leere Statistik von VLC liefert Unsinn
         }
         #endif
         guard let ev = player.currentItem?.accessLog()?.events.last else { return 0 }

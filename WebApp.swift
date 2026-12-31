@@ -156,7 +156,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         let w = web.bounds.width.rounded()
         guard w > 100, force || w != macVPWidth else { return }
         macVPWidth = w
-        js("(function(){var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=\(Int(w)), initial-scale=1, maximum-scale=1, user-scalable=no');try{window.dispatchEvent(new Event('resize'));}catch(e){}})()")
+        js("(function(){var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=\(safeInt(w)), initial-scale=1, maximum-scale=1, user-scalable=no');try{window.dispatchEvent(new Event('resize'));}catch(e){}})()")
         // nach dem Umstellen noch einmal nachmessen lassen (Fenster-Animation)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.js("try{window.dispatchEvent(new Event('resize'))}catch(e){}") }
     }
@@ -308,7 +308,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "setResize": player.setResize(s(0))
         case "seekTo": player.seekTo(d(0))
         case "seekBy": player.seekBy(d(0))
-        case "selectTrack": player.selectTrack(s(0), Int(d(1)))
+        case "selectTrack": player.selectTrack(s(0), safeInt(d(1)))
         case "setAudioLangs": player.audioLangs = s(0).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         case "epgSync":
             // Programm (XMLTV) laden und auf dem Gerät speichern – Antwort an die Oberfläche wie bei Android
@@ -322,7 +322,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         case "setNextEngine": player.forceVLCNext = s(0) == "vlc"; player.forceAVNext = s(0) == "apple"
         case "setPtsProbe": SyncTap.enabled = (a.first as? Bool) ?? false; if SyncTap.enabled { SyncTap.shared.prewarm() } else { SyncTap.shared.stop() }
         case "videoFrame":
-            player.grabFrame(width: Int(d(0)), quality: Int(d(1))) { [weak self] b64 in
+            player.grabFrame(width: safeInt(d(0)), quality: safeInt(d(1))) { [weak self] b64 in
                 self?.js("window.__helpFrame && window.__helpFrame(" + Self.jsString(b64 ?? "") + ")")
             }
         case "keepAwake": UIApplication.shared.isIdleTimerDisabled = (a.first as? Bool) ?? true
@@ -368,10 +368,10 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
                 }
                 multi = m
             }
-            multi?.open(Int(d(0)), s(1), CGRect(x: d(2), y: d(3), width: d(4), height: d(5)), in: contentArea)
-        case "mvRect": multi?.rect(Int(d(0)), CGRect(x: d(1), y: d(2), width: d(3), height: d(4)), in: contentArea)
-        case "mvClose": multi?.close(Int(d(0)))
-        case "mvAudio": multi?.setAudio(Int(d(0)))
+            multi?.open(safeInt(d(0)), s(1), CGRect(x: d(2), y: d(3), width: d(4), height: d(5)), in: contentArea)
+        case "mvRect": multi?.rect(safeInt(d(0)), CGRect(x: d(1), y: d(2), width: d(3), height: d(4)), in: contentArea)
+        case "mvClose": multi?.close(safeInt(d(0)))
+        case "mvAudio": multi?.setAudio(safeInt(d(0)))
         case "mvCloseAll": multi?.closeAll(); multi = nil
         case "openExternal":
             // Film/Folge in einem anderen Player öffnen (VLC, Infuse …); klappt es nicht, meldet die Oberfläche das
@@ -460,7 +460,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
         // Geräte-Check: was das iPhone/iPad selbst kann (HEVC per Hardware, Bildschirm, HDR, Speicher)
         let ns = UIScreen.main.nativeBounds
         var capsObj: [String: Any] = ["avc": true, "hevc": VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC), "ac3": true, "eac3": true,
-                                      "maxH": Int(min(ns.width, ns.height)), "ram": Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)]
+                                      "maxH": safeInt(min(ns.width, ns.height)), "ram": Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)]
         if #available(iOS 13.0, *) { capsObj["hdr"] = AVPlayer.eligibleForHDRPlayback }
         let caps = (try? JSONSerialization.data(withJSONObject: capsObj)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
         let buffer = UserDefaults.standard.string(forKey: "web.buffer") ?? "normal"
@@ -648,6 +648,15 @@ final class AVLayerView: UIView {
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }
 
+/// Kommazahl → ganze Zahl, ohne Absturz: „unendlich“, „keine Zahl“ und Riesenwerte ergeben 0 bzw. den Rand.
+/// Swift beendet sonst die ganze App (31.12.2026 am Mac: VLC meldete beim Neuöffnen eines Senders eine unsinnige Datenrate).
+func safeInt(_ v: Double, max top: Double = 2_000_000_000) -> Int {
+    guard v.isFinite else { return 0 }
+    return Int(Swift.min(top, Swift.max(-top, v)))
+}
+func safeInt(_ v: CGFloat) -> Int { safeInt(Double(v)) }
+func safeInt(_ v: Float) -> Int { safeInt(Double(v)) }
+
 final class NativePlayer {
     private let host: UIView
     private let avView = AVLayerView()
@@ -722,7 +731,7 @@ final class NativePlayer {
     // ---------- Fläche ----------
 
     func place(_ r: CGRect, in bounds: CGRect, full: CGRect) {
-        rect = r
+        if r.minX.isFinite, r.minY.isFinite, r.width.isFinite, r.height.isFinite { rect = r }
         relayout(in: bounds, full: full)
         host.isHidden = !active
     }
@@ -916,7 +925,7 @@ final class NativePlayer {
     private func applyGravity() {
         avView.playerLayer.videoGravity = gravity == "zoom" ? .resizeAspectFill : gravity == "fill" ? .resize : .resizeAspect
         if useVLC {
-            let w = Int(max(1, host.bounds.width)), h = Int(max(1, host.bounds.height))
+            let w = max(1, safeInt(host.bounds.width)), h = max(1, safeInt(host.bounds.height))
             vlc.videoAspectRatio = nil
             vlc.videoCropGeometry = nil
             if gravity == "fill" { vlc.videoAspectRatio = strdup("\(w):\(h)") }
@@ -930,7 +939,7 @@ final class NativePlayer {
         let end = r.end.seconds, now = av.currentTime().seconds
         guard end.isFinite, now.isFinite, end > now else { return 0 }
         let behind = end - now - 6          // der Apple-Player bleibt von sich aus ein paar Sekunden hinter dem Ende
-        return behind > 0 ? Int(behind * 1000) : 0
+        return behind > 0 ? safeInt(behind * 1000) : 0
     }
 
     func catchUpLive() {
@@ -975,16 +984,16 @@ final class NativePlayer {
 
     private func applyVolume() {
         av.volume = volume
-        if useVLC { vlc.audio?.volume = Int32((volume * 100).rounded()) }
+        if useVLC { vlc.audio?.volume = Int32(safeInt((volume * 100).rounded())) }
     }
 
     func seekTo(_ sec: Double) {
-        if useVLC { vlc.time = VLCTime(int: Int32(max(0, sec) * 1000)) }
+        if useVLC { vlc.time = VLCTime(int: Int32(safeInt(max(0, sec) * 1000))) }
         else { av.seek(to: CMTime(seconds: max(0, sec), preferredTimescale: 600)) }
     }
 
     func seekBy(_ sec: Double) {
-        if useVLC { if sec >= 0 { vlc.jumpForward(Int32(sec)) } else { vlc.jumpBackward(Int32(-sec)) } }
+        if useVLC { if sec >= 0 { vlc.jumpForward(Int32(safeInt(sec))) } else { vlc.jumpBackward(Int32(safeInt(-sec))) } }
         else { seekTo(av.currentTime().seconds + sec) }
     }
 
@@ -1057,25 +1066,25 @@ final class NativePlayer {
                 if !isLive, dur == 0, let r = vlc.remainingTime?.intValue, r < 0 { dur = pos + Double(-r) / 1000 }
                 playing = vlc.isPlaying || buffering
                 if let m = vlc.media, let st = (m as NSObject).value(forKey: "stats") as? [String: Any],
-                   let b = (st["inputBitrate"] as? NSNumber)?.doubleValue, b > 0 { kbps = Int(b * 8000) }
+                   let b = (st["inputBitrate"] as? NSNumber)?.doubleValue, b.isFinite, b > 0, b < 125 { kbps = safeInt(b * 8000) }   // über 1 Gbit/s = Unsinn (Statistik noch leer)
             } else {
                 pos = max(0, av.currentTime().seconds.isFinite ? av.currentTime().seconds : 0)
                 if !isLive, let d = av.currentItem?.duration.seconds, d.isFinite, d > 0 { dur = d }
                 playing = av.timeControlStatus != .paused
-                if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = Int(e.observedBitrate / 1000) }
+                if let e = av.currentItem?.accessLog()?.events.last, e.observedBitrate > 0 { kbps = safeInt(e.observedBitrate / 1000) }
             }
         }
         // Echte Bildgröße für das Schild im Player („1080p · 50 fps“)
         var vw = 0, vh = 0, fps = 0
         if active {
             if useVLC {
-                if vlc.hasVideoOut { let vs = vlc.videoSize; vw = Int(vs.width); vh = Int(vs.height) }
+                if vlc.hasVideoOut { let vs = vlc.videoSize; vw = safeInt(vs.width); vh = safeInt(vs.height) }
             } else if let it = av.currentItem {
                 let ps = it.presentationSize
-                if ps.width.isFinite, ps.height.isFinite { vw = Int(ps.width); vh = Int(ps.height) }
+                if ps.width.isFinite, ps.height.isFinite { vw = safeInt(ps.width); vh = safeInt(ps.height) }
                 if let tr = it.tracks.first(where: { $0.assetTrack?.mediaType == .video }), let at = tr.assetTrack {
                     let f = at.nominalFrameRate
-                    if f.isFinite, f > 1 { fps = Int(f.rounded()) }
+                    if f.isFinite, f > 1 { fps = safeInt(f.rounded()) }
                 }
             }
         }
@@ -1089,7 +1098,7 @@ final class NativePlayer {
                 if vt != vtLast { vtLast = vt; vtAt = nowMs }
                 let ext = vlc.isPlaying ? min(1000, max(0, nowMs - vtAt)) : 0
                 if sn.fpcr >= 0 && vt > 0 { pts = sn.fpcr + vt + ext; buf = sn.lpcr >= 0 ? sn.lpcr - pts : -1 }
-                meta = "fpcr=\(Int(sn.fpcr)) fpts=\(Int(sn.fpts)) vt=\(Int(vt)) lpcr=\(Int(sn.lpcr)) lpts=\(Int(sn.lpts)) kb=\(sn.bytes / 1024)"
+                meta = "fpcr=\(safeInt(sn.fpcr, max: 9e15)) fpts=\(safeInt(sn.fpts, max: 9e15)) vt=\(safeInt(vt, max: 9e15)) lpcr=\(safeInt(sn.lpcr, max: 9e15)) lpts=\(safeInt(sn.lpts, max: 9e15)) kb=\(sn.bytes / 1024)"
             }
             let rg = SyncTap.shared.range(); out["rng0"] = rg.from; out["rng1"] = rg.to
             out["pts"] = pts; out["ptsAt"] = (Date().timeIntervalSince1970 * 1000).rounded(); out["ptsRun"] = vlc.isPlaying; out["buf"] = buf; out["syncMeta"] = meta
