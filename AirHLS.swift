@@ -228,7 +228,11 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         guard fl != 0 else { return (-1, false) }
         // Entschlüsselungszeit nehmen, wenn sie da ist: sie läuft gleichmäßig
         let t = fl == 0xC0 && o + 19 <= 188 ? o + 14 : o + 9
-        let v = (UInt64((p[t] >> 1) & 7) << 30) | (UInt64(p[t + 1]) << 22) | (UInt64(p[t + 2] >> 1) << 15) | (UInt64(p[t + 3]) << 7) | (UInt64(p[t + 4]) >> 1)
+        var v = UInt64((p[t] >> 1) & 7)
+        v = (v << 8) | UInt64(p[t + 1])
+        v = (v << 7) | UInt64(p[t + 2] >> 1)
+        v = (v << 8) | UInt64(p[t + 3])
+        v = (v << 7) | UInt64(p[t + 4] >> 1)
         var i = o + 9 + Int(p[o + 8]), key = false
         while i + 4 < 188 {
             if p[i] == 0 && p[i + 1] == 0 && p[i + 2] == 1 {
