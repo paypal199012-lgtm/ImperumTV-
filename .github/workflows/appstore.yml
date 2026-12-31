@@ -44,7 +44,8 @@ jobs:
       APP_VERSION: '1.28'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Filme und Serien: Auf der Seite steht jetzt, wann dein Anbieter sie hinzugefügt hat. Bei Serien siehst du auch den Tag der neuesten Folge, wenn der Anbieter ihn mitschickt.
-        • Kleine Verbesserungen.
+        • Neue Sprachen: Türkisch und Griechisch, mit eigener Tastatur für die Suche.
+        • Behoben: Die App konnte sich beim Schauen in seltenen Fällen von selbst beenden.
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
