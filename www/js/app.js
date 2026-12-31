@@ -12194,7 +12194,7 @@
     MoviesScreen.prototype.memoKey = function () {
         var all = this.allItems(), sh = this.sh();
         if (sh.all !== all) { sh.all = all; sh.gen = (sh.gen || 0) + 1; }
-        return sh.gen + '|' + (all ? all.length : 0) + '|' + Parental.sig() + '|' + HiddenCats.sig();
+        return sh.gen + '|' + (all ? all.length : 0) + '|' + Parental.sig() + '|' + HiddenCats.sig() + '|' + new Date(Date.now()).getFullYear();   // Jahr: „Filme 2027“ auch, wenn die App über Neujahr offen bleibt
     };
     MoviesScreen.prototype.favType = function () { return this.kind === 'movies' ? 'movie' : 'series'; };
     MoviesScreen.prototype.yearLabel = function () { return Tf("Filme {0}", [new Date(Date.now()).getFullYear()]); };
