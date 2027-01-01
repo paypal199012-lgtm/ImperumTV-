@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 // MARK: - Favoriten und Ausgeblendetes auf allen Geräten gleich halten
 // Gleiche Regeln und gleiches Format wie FavSync und PrefSync in app.js (Android, iPhone, LG, Windows):
@@ -29,13 +30,17 @@ final class ListSync {
         var nm: [String: String] = [:]
     }
 
-    private func metaKey(_ kind: String, _ src: String) -> String { "tv.lsync." + kind + "." + src }
+    // Als Datei, nicht in den Einstellungen: dort erlaubt das Apple TV insgesamt nur 500 KB
+    private func metaFile(_ kind: String, _ src: String) -> URL? {
+        let h = SHA256.hash(data: Data((kind + "|" + src).utf8)).prefix(10).map { String(format: "%02x", $0) }.joined()
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("abgleich-" + h + ".json")
+    }
     private func load(_ kind: String, _ src: String) -> Meta {
-        guard let d = UserDefaults.standard.data(forKey: metaKey(kind, src)), let m = try? JSONDecoder().decode(Meta.self, from: d) else { return Meta() }
+        guard let f = metaFile(kind, src), let d = try? Data(contentsOf: f), let m = try? JSONDecoder().decode(Meta.self, from: d) else { return Meta() }
         return m
     }
     private func save(_ m: Meta, _ kind: String, _ src: String) {
-        if let d = try? JSONEncoder().encode(m) { UserDefaults.standard.set(d, forKey: metaKey(kind, src)) }
+        if let f = metaFile(kind, src), let d = try? JSONEncoder().encode(m) { try? d.write(to: f, options: .atomic) }
     }
     private static func now() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
     private static func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
@@ -139,6 +144,7 @@ final class ListSync {
         let R = raw.map(Self.bag) ?? Bag()
         let (L, _) = local(kind, src)
         var M = Self.merge(L, R)
+        if M.keys.count > 6000 { M.keys = Array(M.keys.prefix(6000)) }
         if !fav {
             for k in M.keys where k.hasPrefix("s:") { let id = String(k.dropFirst(2)); M.nm[id] = L.nm[id] ?? R.nm[id] ?? "" }
         }

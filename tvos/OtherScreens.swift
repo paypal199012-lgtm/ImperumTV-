@@ -334,7 +334,7 @@ struct FavoritesScreen: View {
     @EnvironmentObject var engine: PlayerEngine
 
     var body: some View {
-        _ = store.unlockTick
+        let _ = store.unlockTick
         let live = store.favItems(.live)
         let movies = store.favItems(.movie)
         let series = store.favItems(.series)
