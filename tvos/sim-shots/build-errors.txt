@@ -1,2 +1,0 @@
-/Users/runner/work/ImperumTV-/ImperumTV-/tvos/TVSameAcc.swift:129:62: error: main actor-isolated property 'playGen' can not be referenced from a nonisolated autoclosure
-/Users/runner/work/ImperumTV-/ImperumTV-/tvos/TVSameAcc.swift:129:85: error: main actor-isolated property 'item' can not be referenced from a nonisolated autoclosure
