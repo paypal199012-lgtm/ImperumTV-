@@ -17098,12 +17098,29 @@
 
         root.appendChild(box);
         // Alles ohne Scrollen zeigen: passt eine Karte nicht über die Knöpfe unten, Zeilen etwas flacher machen
+        function tooLong(l) {
+            var last = l.lastElementChild;
+            return !!last && l.clientHeight > 0 && last.offsetTop + last.offsetHeight > l.clientHeight + 2;
+        }
         function overflows() {
             var ls = box.querySelectorAll('.set6-list');
-            for (var i = 0; i < ls.length; i++) if (ls[i].scrollHeight > ls[i].clientHeight + 2) return true;
+            for (var i = 0; i < ls.length; i++) if (tooLong(ls[i])) return true;
             return false;
         }
-        function fit() { if (overflows()) { box.classList.add('dense'); if (overflows()) box.classList.add('dense2'); } }
+        // Auch „dense2“ reicht nicht (12 Zeilen und mehr): Zeilenhöhe genau ausrechnen, statt die letzte Zeile abzuschneiden
+        var rowH = 0;
+        function squeeze() {
+            var ls = box.querySelectorAll('.set6-list'), rs = box.querySelectorAll('.set-row'), i;
+            rowH = 46;
+            for (i = 0; i < ls.length; i++) if (tooLong(ls[i])) rowH = Math.min(rowH, Math.floor((ls[i].clientHeight - (ls[i].children.length - 1) * 4) / ls[i].children.length));
+            rowH = Math.max(38, rowH);
+            box.classList.add('dense3');
+            for (i = 0; i < rs.length; i++) rs[i].style.height = rowH + 'px';
+        }
+        function fit() {
+            if (overflows()) { box.classList.add('dense'); if (overflows()) box.classList.add('dense2'); }
+            if (!rowH && overflows()) squeeze();
+        }
         // Nachmessen erst, wenn der Übergang vorbei ist – verschobene Zeilen sähen sonst aus wie „passt nicht“ (Zeilen wurden unnötig flach)
         function later(n) {
             if (!document.body.contains(box)) return;
