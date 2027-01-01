@@ -166,6 +166,7 @@ final class ListSync {
         m.add = M.add; m.del = M.del; m.ord = M.ord; m.last = M.keys; m.rev = rev
         save(m, kind, src)
         let same = raw != nil && (fav ? M.keys == R.keys : Set(M.keys) == Set(R.keys)) && M.del == R.del
+            && M.add.allSatisfy { R.add[$0.key] == $0.value }          // auch nur neuere Uhrzeiten müssen hoch
         if same || (raw == nil && M.keys.isEmpty && M.del.isEmpty) { return }
         var put = base
         put["p_data"] = Self.json(M, names: !fav); put["p_rev"] = rev
