@@ -89,7 +89,7 @@ final class ListSync {
         return M
     }
 
-    private func local(_ kind: String, _ src: String) -> (Bag, Meta) {
+    func local(_ kind: String, _ src: String) -> (Bag, Meta) {
         guard let st = store else { return (Bag(), Meta()) }
         var m = load(kind, src)
         let keys = kind == "fav" ? st.favKeys(src) : st.hiddenKeys(src)
@@ -112,7 +112,7 @@ final class ListSync {
         return (b, m)
     }
 
-    private static func bag(_ o: [String: Any]) -> Bag {
+    static func bag(_ o: [String: Any]) -> Bag {
         var b = Bag()
         b.keys = (o["keys"] as? [String]) ?? []
         for (k, v) in (o["add"] as? [String: Any]) ?? [:] { b.add[k] = num(v) }

@@ -194,7 +194,7 @@ final class Handy: ObservableObject {
         return L
     }
 
-    private func state() -> [String: Any] {
+    func state() -> [String: Any] {
         guard let st = store else { return ["v": 1, "d": done] }
         let src = st.sourceName
         let names = Dictionary(st.live.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -225,7 +225,7 @@ final class Handy: ObservableObject {
     }
     private static func flag(_ v: Any?) -> Bool { (v as? NSNumber)?.boolValue ?? false }
 
-    private func run(_ o: [String: Any]) {
+    func run(_ o: [String: Any]) {
         guard let st = store else { return }
         let t = o["t"] as? String ?? "", k = (o["k"] as? String) ?? (o["k"] as? NSNumber)?.stringValue ?? "", src = st.sourceName
         switch t {
@@ -359,6 +359,7 @@ struct HandyScreen: View {
         .frame(width: 1328, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 26).fill(LinearGradient(colors: [Color(rgb: 0x2a261e), Color(rgb: 0x181613)], startPoint: .top, endPoint: .bottom)))
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(UI.gold.opacity(0.35), lineWidth: 1.5))
+        .compositingGroup()
         .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
         .place(0, 0, 1920, 1080, alignment: .center)
         .defaultFocus($focus, "ok")

@@ -237,7 +237,7 @@ struct SettingsScreen: View {
                         if HomeTiles.can { row("grid", "Kacheln auf der Startseite", HomeTiles.label) { nav.push(.homeTiles) } }
                     }
                     row("tag", "Genres sammeln", genres.status) { pick("genres") }
-                    row("copy", "Doppelte Filme & Serien", MovieDups.shared.label) { pick("dups") }
+                    row("copy", "Doppelte Filme & Serien", MovieDups.shared.mode == .ask ? "Du wählst" : MovieDups.shared.mode == .auto ? "Beste zuerst" : "Einzeln") { pick("dups") }
                     row("paint", "Farbthema", Theme.current.name) { pick("theme") }
                     row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") { pick("clock") }
                     row("bars", "Verbindungsanzeige", netq == "always" ? "Immer" : netq == "problems" ? "Bei Problemen" : "Aus") { pick("netq") }
