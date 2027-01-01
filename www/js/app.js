@@ -6354,7 +6354,7 @@
 
         open: function (url, rect) {
             // Läuft das Bild per AirPlay am Fernseher: nicht vorher stoppen – die App tauscht den Sender in der laufenden Übertragung (schneller)
-            if (this.android && airTv()) { try { this.zapEnd(-1); } catch (eZ) { /* nur Messung */ } this.url = null; } else this.stop();
+            if (this.android && airOn()) { try { this.zapEnd(-1); } catch (eZ) { /* nur Messung */ } this.url = null; } else this.stop();
             this.url = url;
             this.subtitleOn = false;
             this.subIndex = -1;

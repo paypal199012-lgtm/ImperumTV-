@@ -960,20 +960,19 @@ final class NativePlayer {
         }
     }
 
-    /// Senderwechsel, während das Bild schon per AirPlay läuft: dieselbe Übertragung weiternutzen und nur den Sender darin tauschen.
-    /// Der Fernseher muss die Verbindung nicht neu aufbauen. Klappt das nicht, wird wie bisher ganz neu geöffnet.
+    /// Senderwechsel, während das Bild schon per AirPlay läuft: Der alte Sender läuft am Fernseher weiter, bis vom neuen genug da ist,
+    /// dann wird direkt gewechselt – ohne die Übertragung zwischendurch zu beenden.
     private var airChange = 0
     private var airBusy = false
     private func airSwitch(_ url: URL, live: Bool) -> Bool {
         updateAir()
-        guard active, !useVLC, airVideo, av.isExternalPlaybackActive, let local = airLocal, let it = av.currentItem, it.status == .readyToPlay,
-              !forceVLCNext, !SyncTap.enabled, original != url else { return false }
+        guard active, !useVLC, airVideo, let local = airLocal, !forceVLCNext, !SyncTap.enabled, original != url else { return false }
         let wasLive = isLive
         isLive = live
         guard liveLike(url), airCan(url) else { isLive = wasLive; return false }
         airWork?.cancel()
         original = url
-        forceAVNext = false; airTries = 0; airKicked = true; readySent = false; triedVLC = false; langPicked = false
+        forceAVNext = false; airTries = 0; airKicked = false; readySent = false; triedVLC = false; langPicked = false
         buffering = false; setBuffering(true)
         airBusy = true
         airChange += 1
@@ -982,35 +981,18 @@ final class NativePlayer {
         if up.pathExtension.lowercased() == "m3u8" { up = URL(string: up.absoluteString.replacingOccurrences(of: #"\.m3u8$"#, with: ".ts", options: .regularExpression)) ?? up }
         AirHLS.shared.change(up) { [weak self] ok in
             guard let self = self, self.active, !self.useVLC, self.airChange == me, self.original == url else { return }
-            guard let ok = ok else {
+            self.airBusy = false
+            guard ok else {
                 self.emit?("airinfo", "Umschalten klappt nicht · " + AirHLS.shared.info)
-                self.airBusy = false
-                self.av.replaceCurrentItem(with: nil)
                 self.playAirLive(url); return
             }
-            if !ok { self.airBusy = false; self.playAV(local); return }              // anderes Bild- oder Tonformat: Fernseher neu öffnen lassen
-            self.av.seek(to: .positiveInfinity)                                  // ans Ende der Liste = neuer Sender
-            self.av.play()
-            self.airSwitchWait(me, local, Date())
+            // Zähler in der Adresse: sonst nimmt der Fernseher die alte Liste aus seinem Speicher
+            let next = URL(string: local.absoluteString.components(separatedBy: "?")[0] + "?v=\(me)") ?? local
+            self.airLocal = next
+            self.playAV(next)
         }
         return true
     }
-    /// Holt der Fernseher den neuen Sender wirklich ab? Sonst nach 6 s ganz neu öffnen
-    private func airSwitchWait(_ me: Int, _ local: URL, _ since: Date) {
-        guard active, !useVLC, airChange == me else { return }
-        if AirHLS.shared.fetched.tv > 0 {
-            airBusy = false; setBuffering(false)
-            if !readySent { readySent = true; emit?("ready", nil) }
-            if airNotes < 8 { airNotes += 1; emit?("airinfo", "Umgeschaltet · " + AirHLS.shared.times) }
-            return
-        }
-        if Date().timeIntervalSince(since) > 6 {
-            emit?("airinfo", "Umschalten: Fernseher holt nichts, neu geöffnet · " + AirHLS.shared.times)
-            airBusy = false; playAV(local); return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.airSwitchWait(me, local, since) }
-    }
-    private var airNotes = 0
 
     /// Der iPhone-Player kann es nicht: einmal still mit VLC versuchen (VLC kann mehr Formate)
     private func avFailed(_ msg: String) {

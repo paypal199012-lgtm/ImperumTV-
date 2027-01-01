@@ -34,8 +34,8 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
     private var target = 2
     private var droppedGaps = 0
     // Senderwechsel bei laufender Übertragung
-    private var onSwitch: ((Bool?) -> Void)?
-    private var firstNew = 0, oldTypes: [Int] = [], t0 = Date(), tFirst = -1.0, tReady = -1.0, tTv = -1.0, newTv = 0, newOwn = 0
+    private var onSwitch: ((Bool) -> Void)?
+    private var firstNew = 0, t0 = Date(), tFirst = -1.0, tReady = -1.0, tTv = -1.0, newTv = 0, newOwn = 0
     // Für den Bericht
     private var bytes = 0, tvReq = 0, tvSeg = 0, ownReq = 0, httpCode = 0
 
@@ -60,33 +60,30 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         }
     }
 
-    /// Anderen Sender in dieselbe laufende Übertragung holen: Adresse bleibt, der Fernseher muss nichts neu aufbauen.
-    /// ready auf dem Hauptfaden: true = neuer Sender steht bereit, false = anderes Bild-/Tonformat (neu öffnen), nil = klappt nicht
-    func change(_ url: URL, ready: @escaping (Bool?) -> Void) {
+    /// Anderen Sender holen, während der alte noch läuft: Der kleine Server bleibt, die Liste wechselt erst, wenn der neue bereit ist.
+    /// ready auf dem Hauptfaden: true = neuer Sender steht bereit, false = klappt nicht
+    func change(_ url: URL, ready: @escaping (Bool) -> Void) {
         q.async {
-            guard self.running, self.onReady == nil, !self.segs.isEmpty else { DispatchQueue.main.async { ready(nil) }; return }
+            guard self.running, self.onReady == nil, !self.segs.isEmpty else { DispatchQueue.main.async { ready(false) }; return }
             self.gen += 1
             let g = self.gen
             self.task?.cancel(); self.task = nil
             self.upstream = url; self.fails = 0; self.bytes = 0
-            self.oldTypes = [self.videoType] + self.audioTypes
             self.carry = Data(); self.pat = []; self.pmt = []; self.pmtPid = -1; self.videoPid = -1; self.videoType = 0; self.audioTypes = []
             self.cur = Data(); self.curStart = -1; self.lastPts = -1; self.haveKey = false; self.curGap = true
             self.firstNew = self.nextN; self.newTv = 0; self.newOwn = 0
             self.clock()
             self.onSwitch = ready
             self.fetch()
-            self.q.asyncAfter(deadline: .now() + 15) { if self.gen == g { self.switched(nil) } }
+            self.q.asyncAfter(deadline: .now() + 15) { if self.gen == g { self.switched(false) } }
         }
     }
     private func clock() { t0 = Date(); tFirst = -1; tReady = -1; tTv = -1 }
-    private func switched(_ ok: Bool?) {
+    private func switched(_ ok: Bool) {
         guard let r = onSwitch else { return }
         onSwitch = nil
         DispatchQueue.main.async { r(ok) }
     }
-    /// Wie viele Stücke des neuen Senders schon abgeholt wurden (Fernseher / dieses Gerät selbst)
-    var fetched: (tv: Int, own: Int) { q.sync { (newTv, newOwn) } }
     /// Zeiten in Sekunden seit dem Umschalten: erste Daten vom Anbieter, bereit, vom Fernseher geholt
     var times: String { q.sync { String(format: "Anbieter %.1f · bereit %.1f · Fernseher %.1f", tFirst, tReady, tTv) } }
 
@@ -151,11 +148,11 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         guard running, t === task else { return }
         task = nil
         fails += 1
-        if fails > 6 { finish(nil); switched(nil); return }
+        if fails > 6 { finish(nil); switched(false); return }
         // Verbindung weg: neu holen, das nächste Stück beginnt mit einer Lücke
         carry = Data(); cur = Data(); curStart = -1; lastPts = -1; haveKey = false; curGap = !segs.isEmpty || onSwitch != nil
         let g = gen
-        q.asyncAfter(deadline: .now() + fails == 1 ? 0.4 : min(5, Double(fails - 1))) { if self.gen == g { self.fetch() } }
+        q.asyncAfter(deadline: .now() + (fails == 1 ? 0.4 : min(5, Double(fails - 1)))) { if self.gen == g { self.fetch() } }
     }
 
     // MARK: TS zerlegen
@@ -233,7 +230,7 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
             guard new.count >= 3 || (new.count >= 2 && sum >= 3) || sum >= 6 else { return }
             drop(segs.count - new.count)
             tReady = Date().timeIntervalSince(t0)
-            switched([videoType] + audioTypes == oldTypes)
+            switched(true)
             return
         }
         let sum = segs.reduce(0) { $0 + $1.dur }

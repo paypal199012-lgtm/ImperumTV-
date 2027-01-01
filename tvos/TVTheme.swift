@@ -110,7 +110,7 @@ func sy(_ t: String) -> Text {
     guard t.contains(where: { symNames[$0] != nil }) else { return Text(verbatim: t) }
     var out = Text(verbatim: ""), plain = ""
     for c in t {
-        if let n = symNames[c] { out = out + Text(verbatim: plain) + Text(Image(systemName: n)); plain = "" } else { plain.append(c) }
+        if let n = symNames[c] { out = out + Text(verbatim: plain) + Text(Image(systemName: n)); plain = "\u{2009}" } else { plain.append(c) }
     }
     return out + Text(verbatim: plain)
 }
