@@ -3,11 +3,12 @@ import AVFoundation
 setbuf(stdout, nil)
 let base = CommandLine.arguments[1]
 var t0 = Date(), want = "rot", switches = 0, seen = true, res: [Double] = []
+var first = ""
 let player = AVPlayer(); var out: AVPlayerItemVideoOutput?
 func el() -> Double { Date().timeIntervalSince(t0) }
 AirHLS.shared.start(URL(string: base + "/live/a/b/1.ts")!, userAgent: "x") { u in
     print(String(format: "bereit %.2f", el()), u != nil, AirHLS.shared.info, AirHLS.shared.times)
-    guard let u = u else { exit(1) }
+    guard let u = u else { exit(1) }; first = u.absoluteString
     let it = AVPlayerItem(url: u); let o = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); it.add(o); out = o
     player.replaceCurrentItem(with: it); player.play(); seen = false
 }
@@ -19,8 +20,10 @@ func colour(_ b: CVPixelBuffer) -> String {
 func change() {
     switches += 1; want = switches % 2 == 1 ? "blau" : "rot"; t0 = Date(); seen = false
     AirHLS.shared.change(URL(string: base + "/live/a/b/\(switches % 2 == 1 ? 2 : 1).ts")!) { ok in
-        print(String(format: "  Wechsel bereit %.2f", el()), ok.map { "\($0)" } ?? "nil")
-        player.seek(to: .positiveInfinity); player.play()
+        print(String(format: "  Wechsel bereit %.2f", el()), ok)
+        let it = AVPlayerItem(url: URL(string: first + "?v=\(switches)")!); let o = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); it.add(o); out = o
+        if switches > 2 { it.preferredForwardBufferDuration = 1 }
+        player.replaceCurrentItem(with: it); player.play()
     }
 }
 Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
