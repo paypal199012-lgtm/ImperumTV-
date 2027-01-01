@@ -11,4 +11,4 @@ jobs:
           cd test/airhls
           swiftc -swift-version 5 -O ../../AirHLS.swift main.swift -o airtest
           python3 server.py & sleep 1
-          ./airtest http://127.0.0.1:8099/live/a/b/1.ts
+          ./airtest http://127.0.0.1:8099

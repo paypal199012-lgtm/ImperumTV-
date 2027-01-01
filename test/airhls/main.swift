@@ -1,22 +1,37 @@
 import Foundation
 import AVFoundation
 setbuf(stdout, nil)
-let src = URL(string: CommandLine.arguments[1])!
-print("IP", AirHLS.wifiIP() ?? "keine")
-let t0 = Date(); let player = AVPlayer(); var out: AVPlayerItemVideoOutput?; var frames = 0
-AirHLS.shared.start(src, userAgent: "ImperumTV/1.0 (iPhone)") { u in
-    print(String(format: "bereit nach %.1f s:", Date().timeIntervalSince(t0)), u != nil, AirHLS.shared.info)
+let base = CommandLine.arguments[1]
+var t0 = Date(), want = "rot", switches = 0, seen = true, res: [Double] = []
+let player = AVPlayer(); var out: AVPlayerItemVideoOutput?
+func el() -> Double { Date().timeIntervalSince(t0) }
+AirHLS.shared.start(URL(string: base + "/live/a/b/1.ts")!, userAgent: "x") { u in
+    print(String(format: "bereit %.2f", el()), u != nil, AirHLS.shared.info, AirHLS.shared.times)
     guard let u = u else { exit(1) }
-    if let s = try? String(contentsOf: u, encoding: .utf8) { print(s) }
-    let it = AVPlayerItem(url: u); let o = AVPlayerItemVideoOutput(pixelBufferAttributes: nil); it.add(o); out = o
-    player.replaceCurrentItem(with: it); player.play()
+    let it = AVPlayerItem(url: u); let o = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); it.add(o); out = o
+    player.replaceCurrentItem(with: it); player.play(); seen = false
 }
-Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { _ in
-    if let o = out, let it = player.currentItem, o.hasNewPixelBuffer(forItemTime: it.currentTime()), o.copyPixelBuffer(forItemTime: it.currentTime(), itemTimeForDisplay: nil) != nil { frames += 1 }
+func colour(_ b: CVPixelBuffer) -> String {
+    CVPixelBufferLockBaseAddress(b, .readOnly); defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
+    let p = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self), i = CVPixelBufferGetBytesPerRow(b) * (CVPixelBufferGetHeight(b) / 2) + 400
+    return p[i + 2] > p[i] ? "rot" : "blau"
 }
-Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
-    let it = player.currentItem
-    print(String(format: "%.0f s", Date().timeIntervalSince(t0)), "Status", it?.status.rawValue ?? -1, "Zeit", String(format: "%.1f", player.currentTime().seconds), "Bilder", frames, "Groesse", it?.presentationSize ?? .zero, "Fehler", it?.error.map { ($0 as NSError).code } ?? 0, (it?.errorLog()?.events ?? []).map { $0.errorStatusCode }, AirHLS.shared.info)
-    if Date().timeIntervalSince(t0) > 95 { exit(frames > 1000 && player.currentTime().seconds > 60 ? 0 : 1) }
+func change() {
+    switches += 1; want = switches % 2 == 1 ? "blau" : "rot"; t0 = Date(); seen = false
+    AirHLS.shared.change(URL(string: base + "/live/a/b/\(switches % 2 == 1 ? 2 : 1).ts")!) { ok in
+        print(String(format: "  Wechsel bereit %.2f", el()), ok.map { "\($0)" } ?? "nil")
+        player.seek(to: .positiveInfinity); player.play()
+    }
 }
+Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
+    guard let o = out, let it = player.currentItem, o.hasNewPixelBuffer(forItemTime: it.currentTime()), let b = o.copyPixelBuffer(forItemTime: it.currentTime(), itemTimeForDisplay: nil) else { return }
+    if !seen && colour(b) == want {
+        seen = true; res.append(el()); print(String(format: "Bild %@ nach %.2f s", want, el()), AirHLS.shared.times, AirHLS.shared.fetched)
+        if switches == 4 {
+            let a = player.currentTime().seconds
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { print("läuft weiter:", player.currentTime().seconds - a, it.errorLog()?.events.count ?? 0, it.error as Any); exit(player.currentTime().seconds - a > 25 ? 0 : 1) }
+        } else { DispatchQueue.main.asyncAfter(deadline: .now() + 9) { change() } }
+    }
+}
+DispatchQueue.main.asyncAfter(deadline: .now() + 170) { print("Zeit um", want, seen, player.currentItem?.error as Any, AirHLS.shared.info); exit(1) }
 RunLoop.main.run()
