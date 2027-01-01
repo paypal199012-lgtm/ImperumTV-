@@ -252,11 +252,6 @@ struct RootView: View {
         case "playlists": nav.reset(.playlists)
         case "account": nav.reset(.home); nav.push(.settings); nav.push(.account)
         case "settings": nav.reset(.home); nav.push(.settings)
-        case "pruef":
-            #if DEBUG
-            TVTest.run(store, resume, engine)
-            #endif
-            nav.reset(.home); nav.push(.settings)
         case "handy": nav.reset(.home); nav.push(.settings); nav.push(.handy)
         case "nettest": nav.reset(.home); nav.push(.settings); nav.push(.nettest)
         case _ where s.hasPrefix("wahl"):                 // Auswahl-Fenster einer Zeile, z. B. „wahlbuffer“
