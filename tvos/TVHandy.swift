@@ -33,7 +33,7 @@ final class Handy: ObservableObject {
     private var since = Date()
     private var counts = -1
     /// Kurze Antworten (Suche, Programm, Filmseite, was läuft): ein Objekt, das nur bei Änderungen verschickt wird
-    private var short: [String: Any] = [:]
+    private(set) var short: [String: Any] = [:]
     private var shortSent = Data()
     /// ohne QR-Code verbunden und Kinderschutz an: erst die PIN am Handy, vorher geht nichts raus
     private var locked = false
@@ -574,8 +574,14 @@ struct HandyScreen: View {
     private let points = ["Fernseher vom Sofa aus bedienen", "Favoriten hinzufügen, entfernen und ordnen", "Kategorien aus- und einblenden", "Die wichtigsten Einstellungen ändern"]
     private struct Phone: Identifiable { let id: String; let name: String; let at: Date }
     @State private var phones: [Phone]?
+    #if DEBUG
+    static var probe = false
+    #endif
 
     private func load(_ remove: String? = nil) {
+        #if DEBUG
+        if HandyScreen.probe { phones = [Phone(id: "a", name: "iPhone", at: Date()), Phone(id: "b", name: "Android-Handy", at: Date(timeIntervalSinceNow: -200000))]; return }
+        #endif
         let i = DeviceIdentity.load()
         Task {
             guard let d = try? await RemoteAPI.rpc("handy_liste", ["p_mac": i.mac, "p_key": i.key, "p_weg": remove as Any? ?? NSNull()]),
