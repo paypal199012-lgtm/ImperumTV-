@@ -62,7 +62,7 @@ struct EpgNowScreen: View {
             list.place(424, 100, 1470, 980).focusSection()
 
             if let n = note {
-                Text(n).font(UI.font(26, .semibold)).foregroundColor(UI.text)
+                sy(n).font(UI.font(26, .semibold)).foregroundColor(UI.text)
                     .padding(.horizontal, 30).padding(.vertical, 18)
                     .background(RoundedRectangle(cornerRadius: 14).fill(.black.opacity(0.85)))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(UI.tan(0.5), lineWidth: 1.5))
@@ -168,7 +168,7 @@ struct EpgNowScreen: View {
                         Text("in \(max(1, Int(s.timeIntervalSince(now) / 60))) Min").font(UI.font(20, .bold)).foregroundColor(UI.muted)
                     }
                 }
-                Text(running ? "▶" : (bell ? "🔔 An" : "🔔"))
+                sy(running ? "▶" : (bell ? "🔔 An" : "🔔"))
                     .font(UI.font(21, .bold)).foregroundColor(bell ? UI.gold : UI.text)
                     .padding(.horizontal, 16).frame(minWidth: 56, minHeight: 44)
                     .background(Capsule().fill(.white.opacity(0.08)))

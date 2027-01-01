@@ -973,7 +973,7 @@ struct PlayerScreen: View {
     private func popView(_ p: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if p == "intro" {
-                Text("⏭  Intro überspringen").font(UI.font(28, .bold)).foregroundColor(UI.dark)
+                sy("⏭  Intro überspringen").font(UI.font(28, .bold)).foregroundColor(UI.dark)
                     .padding(.horizontal, 30).frame(height: 64).background(Capsule().fill(UI.gold))
                 Text("OK drücken").font(UI.font(20)).foregroundColor(UI.muted)
             } else {
@@ -1101,7 +1101,7 @@ struct PlayerScreen: View {
     /// Zeile im Untermenü: gewählt = gold mit dunkler Schrift, aktuell eingestellt = Haken
     private func menuRow(_ t: String, _ sel: Bool, _ cur: Bool) -> some View {
         HStack {
-            Text(t).font(UI.font(26, .semibold)).lineLimit(1)
+            sy(t).font(UI.font(26, .semibold)).lineLimit(1)
             Spacer()
             if sel { Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)) }
         }
@@ -1119,7 +1119,7 @@ struct PlayerScreen: View {
     private func row(_ t: String, _ sel: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(t).font(UI.font(26, .semibold)).lineLimit(1)
+                sy(t).font(UI.font(26, .semibold)).lineLimit(1)
                 Spacer()
                 if sel { Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)) }
             }
@@ -1199,10 +1199,17 @@ struct PlayerScreen: View {
         withAnimation { osd = false }
     }
 
+    /// Player-Leiste: dieselben Linien-Symbole wie auf dem iPhone
+    private static let barSym: [String: String] = ["▲": "chevron.up", "▼": "chevron.down", "▶": "play.fill", "❚❚": "pause.fill", "«": "backward.fill", "»": "forward.fill", "▭": "aspectratio", "☾": "moon",
+                                                     "♪": "speaker.wave.2", "★": "star.fill", "☆": "star", "☰": "list.bullet", "◎": "smallcircle.filled.circle"]
+
     private func barButton(_ key: String, _ label: String, _ tip: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.system(size: label.count > 1 && label != "❚❚" ? 24 : 30, weight: .bold))
-                .frame(width: 66, height: 66)
+            Group {
+                if let n = Self.barSym[label] { Image(systemName: n).font(.system(size: 28, weight: .semibold)) }
+                else { Text(label).font(.system(size: label.count > 1 ? 24 : 30, weight: .bold)) }
+            }
+            .frame(width: 66, height: 66)
         }
         .buttonStyle(GoldStyle(shape: AnyShape(Circle()), normal: .white.opacity(0.1), ring: false, solid: true))
         .remoteFocused($barFocus, equals: key)

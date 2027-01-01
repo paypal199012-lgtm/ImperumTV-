@@ -307,7 +307,7 @@ struct PlaylistsScreen: View {
                 Spacer(minLength: 0)
                 HStack {
                     Spacer()
-                    Text(active ? "▶ Öffnen" : "Wechseln").font(UI.font(21, .bold)).foregroundColor(warm)
+                    sy(active ? "▶ Öffnen" : "Wechseln").font(UI.font(21, .bold)).foregroundColor(warm)
                 }
             }
             .padding(.horizontal, 32).padding(.vertical, 30)

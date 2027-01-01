@@ -139,7 +139,7 @@ struct MovieDetailScreen: View {
     }
 
     private func pill(_ t: String) -> some View {
-        Text(t).font(UI.font(28, .bold)).padding(.horizontal, 32).frame(height: 64)
+        sy(t).font(UI.font(28, .bold)).padding(.horizontal, 32).frame(height: 64)
     }
 
     private func play(from pos: Double) {

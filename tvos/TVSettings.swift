@@ -544,7 +544,7 @@ struct LockCatsScreen: View {
                             HStack {
                                 Text(c.name).font(UI.font(26, .medium)).lineLimit(1)
                                 Spacer()
-                                Text(auto ? "🔒 automatisch" : locked.contains(key) ? "🔒 gesperrt" : "frei").font(UI.font(22)).foregroundColor(UI.muted)
+                                sy(auto ? "🔒 automatisch" : locked.contains(key) ? "🔒 gesperrt" : "frei").font(UI.font(22)).foregroundColor(UI.muted)
                             }
                             .padding(.horizontal, 24).frame(height: 64)
                         }

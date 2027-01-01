@@ -77,7 +77,7 @@ final class SupportChat: ObservableObject {
         if let r = (o["rated"] as? NSNumber)?.intValue, r > rated { rated = r; UserDefaults.standard.set(r, forKey: "tv.chatRated") }
         let fromSupport = added.filter { $0.fromSupport && !$0.read }
         if !fromSupport.isEmpty { fastUntil = Date().addingTimeInterval(300) }
-        if !fromSupport.isEmpty && !open && !markRead { show("💬 Neue Nachricht vom Support – unter Einstellungen → Support-Chat") }
+        if !fromSupport.isEmpty && !open && !markRead { show("Neue Nachricht vom Support – unter Einstellungen → Support-Chat") }
     }
 
     /// Kunde bewertet die letzte Support-Antwort
@@ -202,7 +202,7 @@ struct ChatScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(UI.tan(0.45), lineWidth: 1.5))
 
             if let n = note {
-                Text(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
+                sy(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
                     .background(Capsule().fill(.black.opacity(0.9))).overlay(Capsule().stroke(UI.tan(0.5), lineWidth: 1.5))
                     .place(0, 990, 1920, 70, alignment: .center)
             }
@@ -381,7 +381,7 @@ struct ChatScreen: View {
                 Text("Deine Antwort sieht nur der Support.").font(UI.font(19)).foregroundColor(UI.muted)
             }
             Spacer()
-            rateButton("up", "👍 Ja") { chat.rate(id, good: true); thanks = "Danke für deine Rückmeldung! 👍"; aim() }
+            rateButton("up", "👍 Ja") { chat.rate(id, good: true); thanks = "Danke für deine Rückmeldung!"; aim() }
             rateButton("dn", "👎 Nein") { chat.rate(id, good: false); thanks = "Danke! Schreib uns gern, was noch nicht passt."; aim() }
         }
         .padding(.horizontal, 24).padding(.vertical, 14)
@@ -390,7 +390,7 @@ struct ChatScreen: View {
     }
 
     private func rateButton(_ key: String, _ title: String, _ act: @escaping () -> Void) -> some View {
-        Button { press(act) } label: { Text(title).font(UI.font(25, .bold)).padding(.horizontal, 34).frame(height: 62) }
+        Button { press(act) } label: { sy(title).font(UI.font(25, .bold)).padding(.horizontal, 34).frame(height: 62) }
             .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: .white.opacity(0.09), solid: true))
             .focused($focus, equals: key)
     }

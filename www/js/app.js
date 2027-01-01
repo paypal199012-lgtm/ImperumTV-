@@ -60,8 +60,46 @@
     function h(tag, cls, text) {
         var n = document.createElement(tag);
         if (cls) n.className = cls;
-        if (text !== undefined && text !== null) n.textContent = text;
+        if (text !== undefined && text !== null) symText(n, text);
         return n;
+    }
+
+    /**
+     * Zeichen, die iPhone, iPad und Apple-Geräte als buntes Emoji malen (▶ ⏱ 🔔 …), werden als Linien-Symbol der App gezeichnet –
+     * überall einfarbig in der Schriftfarbe, genau wie auf Android. „!“ am Ende = ausgefüllt.
+     */
+    var SY = { '▶': 'play!', '◀': 'prevt!', '▷': 'play', '⏱': 'clock', '⏳': 'clock', '🕒': 'clock', '⏭': 'next!', '⏸': 'pause!', '↩': 'back', '⌨': 'keyb', '☺': 'smile', '➕': 'plus',
+        '🔔': 'bell', '👥': 'users', '👤': 'user', '📺': 'tv', '🖥': 'tv', '📱': 'phone', '🎮': 'remote', '💬': 'msg', '🔒': 'lock', '📂': 'folder', '🔢': 'grid', '🔍': 'search',
+        '🔄': 'refresh', '🔊': 'sound', '🔉': 'sound', '🔈': 'sound', '🔇': 'mute', '🎬': 'film', '🎞': 'film', '📶': 'bars', '🚫': 'eyeoff', '🌙': 'moon', '💤': 'moon', '👍': 'thumbup', '👎': 'thumbdn', '💛': 'heart!' };
+    var SY_RE = /([▶◀▷⏱⏳⏭⏸↩⌨☺➕]|\ud83d[\udd14\udc65\udc64\udcfa\udda5\udcf1\udcac\udd12\udcc2\udd22\udd0d\udd04\udd0a\udd09\udd08\udd07\udcf6\udeab\udca4\udc4d\udc4e\udc9b\udd52]|\ud83c[\udfae\udfac\udf9e\udf19])[\ufe0e\ufe0f]?/;
+    function symSvg(c) {
+        var n = SY[c], full = n.slice(-1) === '!', o;
+        if (full) n = n.slice(0, -1);
+        o = icon(n, 24).replace('<svg ', '<svg class="sy' + (full ? ' sy-f' : '') + '" ');
+        return full ? o.replace('fill="none"', 'fill="currentColor"') : o;
+    }
+    /** Text in einen Knoten schreiben, Symbole darin gezeichnet */
+    function symText(n, text) {
+        text = String(text);
+        if (!SY_RE.test(text) || !ICONS) { n.textContent = text; return; }
+        n.textContent = '';
+        var m, t;
+        while ((m = SY_RE.exec(text))) {
+            if (m.index) n.appendChild(document.createTextNode(text.slice(0, m.index)));
+            t = document.createElement('span'); t.innerHTML = symSvg(m[1]);
+            n.appendChild(t.firstChild);
+            text = text.slice(m.index + m[0].length);
+            // Abstand macht das Symbol selbst (in Flex-Kästen fallen Leerzeichen weg)
+            if (/^\s+\S/.test(text)) { n.lastChild.classList.add('sy-g'); text = text.replace(/^\s+/, ''); }
+        }
+        if (text) n.appendChild(document.createTextNode(text));
+    }
+    /** dasselbe für fertigen HTML-Text */
+    function symHtml(s) {
+        var out = '', m;
+        s = String(s);
+        while ((m = SY_RE.exec(s))) { out += s.slice(0, m.index) + symSvg(m[1]); s = s.slice(m.index + m[0].length); }
+        return out + s;
     }
 
     function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -236,7 +274,7 @@
     var toastTimer = null;
     function toast(text, ms) {
         var t = $('#toast');
-        t.textContent = String(text).replace(/^(👥|📺|🔔|💬|📱)\s*/, '');
+        symText(t, String(text).replace(/^(👥|📺|🔔|💬|📱)\s*/, ''));
         t.classList.remove('hidden');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { t.classList.add('hidden'); }, ms || 3500);
@@ -542,6 +580,10 @@
 
     // Einfache Symbole als SVG (Fernseher haben nicht immer passende Schriftzeichen)
     var ICONS = {
+        prevt: '<path d="M16.500 4.500l-12 7.500 12 7.500z"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        smile: '<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.800h.01M15 9.800h.01"/>',
+        heart: '<path d="M12 20s-7.500-4.700-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.300-7.500 10-7.500 10z"/>',
         folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
         chup: '<path d="M5 15.500l7-7 7 7"/>',
         chdn: '<path d="M5 8.500l7 7 7-7"/>',
@@ -2693,7 +2735,7 @@
             var c = this.colors(p), a = h('div', 'pf-av' + (cls ? ' ' + cls : ''));
             a.style.background = 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')';
             a.style.color = c[2];
-            a.textContent = p.kids ? '☺' : (String(p.name || '?').charAt(0).toUpperCase() || '?');
+            symText(a, p.kids ? '☺' : (String(p.name || '?').charAt(0).toUpperCase() || '?'));
             return a;
         },
         /** Profil wechseln: Zwischenspeicher leeren, damit Favoriten usw. des neuen Profils gelten */
@@ -4163,7 +4205,7 @@
                 this.msgs.slice(-8).forEach(function (m) {
                     var b = h('div', 'chat-msg ' + (m.a ? 'them' : 'me'));
                     b.appendChild(h('div', 'chat-who', (m.a ? T("Support") : T("Du")) + ' · ' + self.fmt(m.at) + (!m.a && m.r ? ' · ' + T("gelesen") : '')));
-                    b.appendChild(h('div', 'chat-text', m.t));
+                    var ct = h('div', 'chat-text'); ct.textContent = m.t; b.appendChild(ct);   // Nachrichten unverändert lassen (auch Emojis)
                     list.appendChild(b);
                 });
                 left.appendChild(list);
@@ -6311,7 +6353,8 @@
         },
 
         open: function (url, rect) {
-            this.stop();
+            // Läuft das Bild per AirPlay am Fernseher: nicht vorher stoppen – die App tauscht den Sender in der laufenden Übertragung (schneller)
+            if (this.android && airTv()) { try { this.zapEnd(-1); } catch (eZ) { /* nur Messung */ } this.url = null; } else this.stop();
             this.url = url;
             this.subtitleOn = false;
             this.subIndex = -1;
@@ -7267,9 +7310,9 @@
             if (kind && Parental.catProtected(kind, name)) {
                 item.classList.add('locked');
                 item.innerHTML = icon('lock', 24) + '<span></span>';
-                item.lastChild.textContent = name;
+                symText(item.lastChild, name);
             } else {
-                item.textContent = name;
+                symText(item, name);
                 // Wie bei Live TV: ☰ vor „Alle“
                 if (search && search.dots && i === 0) item.insertBefore(h('span', 'cat-dot all', '☰'), item.firstChild);
             }
@@ -15400,7 +15443,7 @@
         this.main = h('div', 'eg-main');
         wrap.appendChild(this.main);
         var hint = h('div', 'eg-hint');
-        hint.innerHTML = Tf("<span><b>◀ ▶</b> Zeit</span><span><b>▲ ▼</b> Sender</span><span><b>OK</b> Menü: Ansehen · Favorit · Ausblenden</span><span><i class=\"k red\"></i>−2 Std.</span><span><i class=\"k green\"></i>+2 Std.</span><span><i class=\"k yellow\"></i>Favorit</span><span><i class=\"k blue\"></i>Jetzt</span><span><b>▲</b> ganz oben: Kategorien</span>", []);
+        hint.innerHTML = symHtml(Tf("<span><b>◀ ▶</b> Zeit</span><span><b>▲ ▼</b> Sender</span><span><b>OK</b> Menü: Ansehen · Favorit · Ausblenden</span><span><i class=\"k red\"></i>−2 Std.</span><span><i class=\"k green\"></i>+2 Std.</span><span><i class=\"k yellow\"></i>Favorit</span><span><i class=\"k blue\"></i>Jetzt</span><span><b>▲</b> ganz oben: Kategorien</span>", []));
         wrap.appendChild(hint);
         root.appendChild(wrap);
         try { placeHoleBg(self.bg, self.previewBox); } catch (eBg) { /* gleich noch einmal */ }
@@ -18112,7 +18155,7 @@
             var b = $('#party-badge');
             if (!this.active()) { if (b && b.parentNode) b.parentNode.removeChild(b); return; }
             if (!b) { b = h('div', 'party-badge'); b.id = 'party-badge'; ($('#stage') || document.body).appendChild(b); }
-            b.textContent = '👥 ' + this.code + ' · ' + this.count() + (this.joined ? '' : ' · verbindet …');
+            symText(b, '👥 ' + this.code + ' · ' + this.count() + (this.joined ? '' : ' · verbindet …'));
         },
         menu: function () {
             var self = this;
@@ -19801,11 +19844,11 @@
         var logo = h('div', 'pb-logo' + (this.kind === 'live' ? '' : ' poster'));
         if (logoUrl) {
             var img = h('img');
-            img.onerror = function () { logo.removeChild(img); logo.textContent = it.num || '▶'; };
+            img.onerror = function () { logo.removeChild(img); symText(logo, it.num || '▶'); };
             img.src = logoUrl;
             logo.appendChild(img);
         } else {
-            logo.textContent = this.kind === 'live' ? (it.num || this.index + 1) : '▶';
+            symText(logo, this.kind === 'live' ? (it.num || this.index + 1) : '▶');
         }
         head.appendChild(logo);
 
@@ -20759,7 +20802,7 @@
             }
             var pct = max > 0 ? Math.round(cur / max * 100) : 0;
             var off = muted || cur <= 0;
-            box.querySelector('.vol-ic').textContent = off ? '🔇︎' : pct < 40 ? '🔈︎' : pct < 75 ? '🔉︎' : '🔊︎';
+            symText(box.querySelector('.vol-ic'), off ? '🔇︎' : pct < 40 ? '🔈︎' : pct < 75 ? '🔉︎' : '🔊︎');
             box.querySelector('.vol-fill').style.height = (off ? 0 : pct) + '%';
             box.querySelector('.vol-num').textContent = off ? T("Stumm") : String(cur);
             box.classList.toggle('muted', off);

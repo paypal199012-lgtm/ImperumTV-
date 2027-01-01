@@ -425,7 +425,7 @@ struct FootballScreen: View {
                         Text(sport != "fb" && m.s == "PAUSED" ? "PAUSE" : m.stateText).font(UI.font(20, .bold)).foregroundColor(m.isLive ? Color(rgb: 0xff6b5e) : UI.muted)
                     }
                     if let ch = chs.first {
-                        Text("▶ " + ch.name + (chs.count > 1 ? "  +\(chs.count - 1)" : "")).font(UI.font(20, .semibold))
+                        sy("▶ " + ch.name + (chs.count > 1 ? "  +\(chs.count - 1)" : "")).font(UI.font(20, .semibold))
                             .foregroundColor(UI.gold).lineLimit(1)
                     }
                 }

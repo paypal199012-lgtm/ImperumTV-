@@ -118,7 +118,7 @@ struct DevCheckScreen: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 if c.icon.hasPrefix("@") { Icon(String(c.icon.dropFirst()), 44).foregroundColor(UI.gold) }
-                else { Text(c.icon).font(UI.font(40)) }
+                else { sy(c.icon).font(UI.font(40)).foregroundColor(UI.gold) }
                 Text(c.title).font(UI.font(30, .bold))
                 Spacer()
                 Text(c.ok == nil ? (active ? "…" : "") : c.ok! ? "✓" : "!").font(UI.font(32, .bold))

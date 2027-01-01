@@ -73,7 +73,7 @@ struct EpgScreen: View {
             grid.place(0, 500, 1920, 530)
             footer.place(40, 1034, 1840, 36)
             if let n = note {
-                Text(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
+                sy(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
                     .background(Capsule().fill(.black.opacity(0.85))).overlay(Capsule().stroke(UI.tan(0.5), lineWidth: 1.5))
                     .place(0, 940, 1920, 70, alignment: .center)
             }
@@ -161,7 +161,7 @@ struct EpgScreen: View {
             .padding(.top, 14)
             HStack(spacing: 14) {
                 Button { if let c = selCh ?? channels.first { full(c) } } label: {
-                    Text("▶ Ansehen").font(UI.font(22, .heavy)).padding(.horizontal, 26).frame(height: 48)
+                    sy("▶ Ansehen").font(UI.font(22, .heavy)).padding(.horizontal, 26).frame(height: 48)
                 }
                 .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: UI.gold, ring: false, solid: true))
                 .remoteFocused($focus, equals: .watch)
@@ -199,7 +199,7 @@ struct EpgScreen: View {
 
     private func chip(_ key: String, _ t: String, active: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(t).font(UI.font(21, .bold)).padding(.horizontal, 20).frame(height: 43)
+            sy(t).font(UI.font(21, .bold)).padding(.horizontal, 20).frame(height: 43)
         }
         .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: active ? UI.tan(0.45) : .white.opacity(0.08), ring: false, solid: true))
         .remoteFocused($focus, equals: .chip(key))
@@ -308,7 +308,7 @@ struct EpgScreen: View {
         let later = (e.start ?? .distantPast) > TVTime.now
         return Button { if later { remind(c, e) } else { full(c) } } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text((reminders.has(c, e.start) ? "🔔 " : "") + e.title).font(UI.font(21, .bold)).lineLimit(1)
+                sy((reminders.has(c, e.start) ? "🔔 " : "") + e.title).font(UI.font(21, .bold)).lineLimit(1)
                 Text("\(fmt(e.start)) – \(fmt(e.end))").font(UI.font(16)).foregroundColor(now ? UI.gold : UI.muted)
             }
             .padding(.horizontal, 14)
@@ -333,7 +333,7 @@ struct EpgScreen: View {
     }
 
     private func hint(_ k: String, _ t: String) -> some View {
-        (Text(k + " ").font(UI.font(21, .bold)).foregroundColor(UI.text) + Text(t).font(UI.font(21)).foregroundColor(UI.muted))
+        (sy(k + " ").font(UI.font(21, .bold)).foregroundColor(UI.text) + sy(t).font(UI.font(21)).foregroundColor(UI.muted))
     }
 
     private func remind(_ c: TVItem, _ e: EPGEntry) {

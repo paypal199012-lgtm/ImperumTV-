@@ -2790,3 +2790,8 @@ body.lite .tile-live { box-shadow: none !important; }
 .cast-remote .cr-chip svg:last-child:not(:first-child) { margin: 0 0 0 7px; }
 .cast-remote .cr-turn { padding: 5px 9px; }
 .cast-remote .cr-nowt span.bad { color: #ff9a8a; white-space: normal; }
+/* Linien-Symbole im Text statt bunter Emojis (iPhone, iPad, Mac) */
+svg.sy { width: 1.06em; height: 1.06em; display: inline-block; vertical-align: -.16em; flex: none; stroke-width: 2; }
+svg.sy-f { width: 1.2em; height: 1.2em; vertical-align: -.22em; stroke-width: 1; }
+svg.sy-f.sy-g { margin-right: .3em; }
+svg.sy-g { margin-right: .42em; }

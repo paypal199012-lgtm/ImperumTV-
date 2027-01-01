@@ -14,7 +14,7 @@ struct CatRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if let i = icon { Icon(i, 30) }
-                Text(name).font(UI.font(size, .medium)).lineLimit(1)
+                sy(name).font(UI.font(size, .medium)).lineLimit(1)
                 Spacer(minLength: 8)
                 if let c = count { Text("\(c)").font(UI.font(20)).foregroundColor(active ? UI.gold : UI.muted) }
             }
@@ -154,7 +154,7 @@ struct LiveScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if channels.isEmpty {
-                        Text(store.catLocked(.live, cat) ? "🔒 Gesperrt – links auf die Kategorie drücken und PIN eingeben."
+                        sy(store.catLocked(.live, cat) ? "🔒 Gesperrt – links auf die Kategorie drücken und PIN eingeben."
                              : cat == "fav" ? "Noch keine Favoriten. Sender auswählen und unten „Favorit“ drücken." : "Keine Sender")
                             .font(UI.font(26)).foregroundColor(UI.muted).padding(30)
                     }
@@ -352,7 +352,7 @@ struct LiveScreen: View {
     }
 
     private func pill(_ t: String) -> some View {
-        Text(t).font(UI.font(26, .bold)).lineLimit(1).padding(.horizontal, 26).frame(height: 56)
+        sy(t).font(UI.font(26, .bold)).lineLimit(1).padding(.horizontal, 26).frame(height: 56)
     }
 
     /// Qualitäts-Abzeichen: höchstens 3, die gewählte hervorgehoben, Rest als „+2“

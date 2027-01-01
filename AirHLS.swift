@@ -32,6 +32,10 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
     private var segs: [Seg] = []
     private var nextN = 0
     private var target = 2
+    private var droppedGaps = 0
+    // Senderwechsel bei laufender Übertragung
+    private var onSwitch: ((Bool?) -> Void)?
+    private var firstNew = 0, oldTypes: [Int] = [], t0 = Date(), tFirst = -1.0, tReady = -1.0, tTv = -1.0, newTv = 0, newOwn = 0
     // Für den Bericht
     private var bytes = 0, tvReq = 0, tvSeg = 0, ownReq = 0, httpCode = 0
 
@@ -49,11 +53,42 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
             self.upstream = url; self.ua = userAgent
             self.token = String(UInt64.random(in: 1...UInt64.max), radix: 36)
             self.onReady = ready
+            self.clock()
             self.listen()
             self.fetch()
             self.q.asyncAfter(deadline: .now() + 20) { if self.gen == g { self.finish(nil) } }
         }
     }
+
+    /// Anderen Sender in dieselbe laufende Übertragung holen: Adresse bleibt, der Fernseher muss nichts neu aufbauen.
+    /// ready auf dem Hauptfaden: true = neuer Sender steht bereit, false = anderes Bild-/Tonformat (neu öffnen), nil = klappt nicht
+    func change(_ url: URL, ready: @escaping (Bool?) -> Void) {
+        q.async {
+            guard self.running, self.onReady == nil, !self.segs.isEmpty else { DispatchQueue.main.async { ready(nil) }; return }
+            self.gen += 1
+            let g = self.gen
+            self.task?.cancel(); self.task = nil
+            self.upstream = url; self.fails = 0; self.bytes = 0
+            self.oldTypes = [self.videoType] + self.audioTypes
+            self.carry = Data(); self.pat = []; self.pmt = []; self.pmtPid = -1; self.videoPid = -1; self.videoType = 0; self.audioTypes = []
+            self.cur = Data(); self.curStart = -1; self.lastPts = -1; self.haveKey = false; self.curGap = true
+            self.firstNew = self.nextN; self.newTv = 0; self.newOwn = 0
+            self.clock()
+            self.onSwitch = ready
+            self.fetch()
+            self.q.asyncAfter(deadline: .now() + 15) { if self.gen == g { self.switched(nil) } }
+        }
+    }
+    private func clock() { t0 = Date(); tFirst = -1; tReady = -1; tTv = -1 }
+    private func switched(_ ok: Bool?) {
+        guard let r = onSwitch else { return }
+        onSwitch = nil
+        DispatchQueue.main.async { r(ok) }
+    }
+    /// Wie viele Stücke des neuen Senders schon abgeholt wurden (Fernseher / dieses Gerät selbst)
+    var fetched: (tv: Int, own: Int) { q.sync { (newTv, newOwn) } }
+    /// Zeiten in Sekunden seit dem Umschalten: erste Daten vom Anbieter, bereit, vom Fernseher geholt
+    var times: String { q.sync { String(format: "Anbieter %.1f · bereit %.1f · Fernseher %.1f", tFirst, tReady, tTv) } }
 
     func stop() { q.async { if self.running { self.reset() } } }
 
@@ -72,7 +107,7 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
     }
 
     private func reset() {
-        running = false; gen += 1; onReady = nil
+        running = false; gen += 1; onReady = nil; onSwitch = nil; firstNew = 0; newTv = 0; newOwn = 0; droppedGaps = 0
         task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil
         listener?.cancel(); listener = nil; port = 0
         carry = Data(); pat = []; pmt = []; pmtPid = -1; videoPid = -1; videoType = 0; audioTypes = []
@@ -106,6 +141,7 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard running, dataTask === task else { return }
+        if bytes == 0 && tFirst < 0 { tFirst = Date().timeIntervalSince(t0) }
         bytes += data.count
         if bytes > 200_000 { fails = 0 }
         feed(data)
@@ -115,11 +151,11 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         guard running, t === task else { return }
         task = nil
         fails += 1
-        if fails > 6 { finish(nil); return }
+        if fails > 6 { finish(nil); switched(nil); return }
         // Verbindung weg: neu holen, das nächste Stück beginnt mit einer Lücke
-        carry = Data(); cur = Data(); curStart = -1; lastPts = -1; haveKey = false; curGap = !segs.isEmpty
+        carry = Data(); cur = Data(); curStart = -1; lastPts = -1; haveKey = false; curGap = !segs.isEmpty || onSwitch != nil
         let g = gen
-        q.asyncAfter(deadline: .now() + min(5, Double(fails))) { if self.gen == g { self.fetch() } }
+        q.asyncAfter(deadline: .now() + fails == 1 ? 0.4 : min(5, Double(fails - 1))) { if self.gen == g { self.fetch() } }
     }
 
     // MARK: TS zerlegen
@@ -164,7 +200,7 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
                     var len = pts - curStart
                     let jump = lastPts >= 0 && abs(pts - lastPts) > 5
                     if jump || len < 0 { len = max(0.5, min(Self.maxSeg, Date().timeIntervalSince(curWall))) }
-                    if jump || (isKey && len >= Self.minSeg) || len >= Self.maxSeg { cut(len); curGap = jump }
+                    if jump || (isKey && len >= (nextN - firstNew < 3 ? 1.0 : Self.minSeg)) || len >= Self.maxSeg { cut(len); curGap = jump }
                 }
                 if curStart < 0 && (isKey || haveKey) { haveKey = true; begin(pts) }
                 lastPts = pts
@@ -189,11 +225,28 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         segs.append(Seg(n: nextN, dur: len, data: cur, gap: curGap)); nextN += 1
         curGap = false
         target = max(target, Int(len.rounded(.up)))
-        if segs.count > Self.keep { segs.removeFirst(segs.count - Self.keep) }
+        if segs.count > Self.keep { drop(segs.count - Self.keep) }
         cur = Data(); curStart = -1
-        if onReady != nil, segs.count >= 3 || segs.reduce(0, { $0 + $1.dur }) >= 7, port != 0, let ip = Self.wifiIP() {
+        if onSwitch != nil {
+            // Genug vom neuen Sender da: der alte fliegt aus der Liste
+            let new = segs.filter { $0.n >= firstNew }, sum = new.reduce(0) { $0 + $1.dur }
+            guard new.count >= 3 || (new.count >= 2 && sum >= 3) || sum >= 6 else { return }
+            drop(segs.count - new.count)
+            tReady = Date().timeIntervalSince(t0)
+            switched([videoType] + audioTypes == oldTypes)
+            return
+        }
+        let sum = segs.reduce(0) { $0 + $1.dur }
+        if onReady != nil, segs.count >= 3 || (segs.count >= 2 && sum >= 3.5) || sum >= 7, port != 0, let ip = Self.wifiIP() {
+            tReady = Date().timeIntervalSince(t0)
             finish(URL(string: "http://\(ip):\(port)/\(token)/live.m3u8"))
         }
+    }
+
+    private func drop(_ k: Int) {
+        guard k > 0 else { return }
+        droppedGaps += segs.prefix(k).filter { $0.gap }.count
+        segs.removeFirst(k)
     }
 
     private func readPAT(_ p: UnsafeBufferPointer<UInt8>, _ off: Int) {
@@ -286,7 +339,12 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         var body: Data?, type = "application/vnd.apple.mpegurl"
         if path == "/\(token)/live.m3u8" { body = Data(playlist().utf8) }
         else if path.hasPrefix("/\(token)/s"), path.hasSuffix(".ts"), let n = Int(path.dropFirst(token.count + 3).dropLast(3)), let s = segs.first(where: { $0.n == n }) {
-            body = s.data; type = "video/mp2t"; if !own { tvSeg += 1 }
+            body = s.data; type = "video/mp2t"
+            if !own { tvSeg += 1 }
+            if n >= firstNew && onSwitch == nil {
+                if own { newOwn += 1 } else { newTv += 1 }
+                if tTv < 0 { tTv = Date().timeIntervalSince(t0) }
+            }
         }
         guard let b = body else {
             send(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", nil, rest); return
@@ -312,8 +370,11 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
     }
 
     private func playlist() -> String {
-        let l = segs.suffix(Self.listed)
-        var s = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:\(target)\n#EXT-X-MEDIA-SEQUENCE:\(l.first?.n ?? 0)\n"
+        // Während des Umschaltens bleibt die Liste des alten Senders stehen, bis der neue bereit ist
+        let all = onSwitch == nil ? segs : segs.filter { $0.n < firstNew }
+        let l = all.suffix(Self.listed)
+        let disc = droppedGaps + all.dropLast(Self.listed).filter { $0.gap }.count
+        var s = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:\(target)\n#EXT-X-MEDIA-SEQUENCE:\(l.first?.n ?? 0)\n#EXT-X-DISCONTINUITY-SEQUENCE:\(disc)\n"
         for x in l {
             if x.gap { s += "#EXT-X-DISCONTINUITY\n" }
             s += String(format: "#EXTINF:%.3f,\n", x.dur) + "s\(x.n).ts\n"

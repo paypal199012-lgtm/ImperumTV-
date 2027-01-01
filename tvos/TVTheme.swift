@@ -97,6 +97,24 @@ struct Icon: View {
     }
 }
 
+// MARK: - Linien-Symbole im Text
+
+/// Zeichen wie ▶ 🔔 🔒 malt das Apple TV als buntes Emoji. Hier werden sie zu einfarbigen Symbolen in der Schriftfarbe –
+/// gleich wie auf iPhone und Android. Alles andere bleibt normaler Text.
+private let symNames: [Character: String] = [
+    "▶": "play.fill", "◀": "arrowtriangle.left.fill", "⏭": "forward.end.fill", "🔔": "bell", "🔒": "lock", "🔊": "speaker.wave.2",
+    "💬": "text.bubble", "🖼": "aspectratio", "🌙": "moon", "🔁": "arrow.triangle.2.circlepath", "👍": "hand.thumbsup", "👎": "hand.thumbsdown",
+    "🖥": "tv", "🎞": "film", "📶": "wifi"
+]
+func sy(_ t: String) -> Text {
+    guard t.contains(where: { symNames[$0] != nil }) else { return Text(verbatim: t) }
+    var out = Text(verbatim: ""), plain = ""
+    for c in t {
+        if let n = symNames[c] { out = out + Text(verbatim: plain) + Text(Image(systemName: n)); plain = "" } else { plain.append(c) }
+    }
+    return out + Text(verbatim: plain)
+}
+
 // MARK: - Fokus wie auf Android: goldener Rahmen mit Schein, goldene Fläche
 
 struct GoldStyle: ButtonStyle {

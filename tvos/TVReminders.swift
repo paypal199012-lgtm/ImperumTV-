@@ -46,7 +46,7 @@ final class Reminders: ObservableObject {
         list.sort { $0.start < $1.start }
         save()
         start()
-        return "🔔 Erinnerung an: „\(e.title)“"
+        return "Erinnerung an: „\(e.title)“"
     }
 
     func start() {

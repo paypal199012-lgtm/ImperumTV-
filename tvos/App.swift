@@ -109,7 +109,7 @@ struct RootView: View {
         .alert(help.message ?? "", isPresented: Binding(get: { help.message != nil }, set: { if !$0 { help.message = nil } })) {
             Button("OK", role: .cancel) {}
         }
-        .alert("🔔 Jetzt: \(reminders.due?.title ?? "")", isPresented: Binding(get: { reminders.due != nil }, set: { if !$0 { reminders.due = nil } })) {
+        .alert("Jetzt: \(reminders.due?.title ?? "")", isPresented: Binding(get: { reminders.due != nil }, set: { if !$0 { reminders.due = nil } })) {
             Button("Umschalten") { if let r = reminders.due { switchTo(r) } }
             Button("Nein, danke", role: .cancel) {}
         } message: {

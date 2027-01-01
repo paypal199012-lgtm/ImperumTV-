@@ -180,7 +180,7 @@ struct VodScreen: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 if list.isEmpty {
-                    Text(store.catLocked(kind, cat) ? "🔒 Diese Kategorie ist gesperrt. Links auf die Kategorie drücken und PIN eingeben."
+                    sy(store.catLocked(kind, cat) ? "🔒 Diese Kategorie ist gesperrt. Links auf die Kategorie drücken und PIN eingeben."
                          : cat == "fav" ? "Noch keine Favoriten. Auf einem Plakat OK lange drücken."
                          : cat.hasPrefix("y:") && query.isEmpty ? "Dein Anbieter hat keine Filme mit dem Jahr \(String(cat.dropFirst(2))) gekennzeichnet." : "Nichts gefunden")
                         .font(UI.font(28)).foregroundColor(UI.muted).padding(40)
@@ -382,7 +382,7 @@ struct SeriesScreen: View {
     }
 
     private func pill(_ t: String) -> some View {
-        Text(t).font(UI.font(30, .bold)).lineLimit(1).padding(.horizontal, 40).frame(height: 72)
+        sy(t).font(UI.font(30, .bold)).lineLimit(1).padding(.horizontal, 40).frame(height: 72)
     }
 
     private func play(_ e: Episode, startAt: Double = 0) {

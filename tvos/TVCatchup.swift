@@ -66,7 +66,7 @@ struct CatchupScreen: View {
                     if !e.desc.isEmpty { Text(e.desc).font(UI.font(19)).foregroundColor(UI.muted).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
-                Text("▶").font(UI.font(24, .bold)).foregroundColor(UI.gold)
+                sy("▶").font(UI.font(24, .bold)).foregroundColor(UI.gold)
             }
             .padding(.horizontal, 22).padding(.vertical, 14)
         }
