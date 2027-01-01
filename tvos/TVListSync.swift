@@ -13,6 +13,7 @@ final class ListSync {
     private var busy = false
     private var last = Date.distantPast
     private var task: Task<Void, Never>?
+    private var markTask: Task<Void, Never>?
     private var applying = false
 
     struct Meta: Codable {
@@ -46,7 +47,17 @@ final class ListSync {
     private static func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
 
     /// Hier wurde etwas geändert: kurz danach abgleichen
-    func changed() { if !applying { soon(force: true, delay: 3) } }
+    func changed() {
+        if applying { return }
+        soon(force: true, delay: 3)
+        // Uhrzeit gleich festhalten, auch ohne Internet: sonst gälte eine alte Änderung beim nächsten Abgleich als die neueste
+        markTask?.cancel()
+        markTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, let self = self, !self.busy, Profiles.currentId == "p0", let src = self.store?.syncAccount?.source else { return }
+            _ = self.local("fav", src); _ = self.local("prefs", src)
+        }
+    }
 
     /// Start, Startseite, App wieder vorn (ohne force höchstens einmal pro Minute)
     func soon(force: Bool = false, delay: Double = 1.5) {
