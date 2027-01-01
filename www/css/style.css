@@ -2777,3 +2777,10 @@ body.lite .tile-live { box-shadow: none !important; }
 .wl-nn { font-size: 26px; font-weight: 700; color: #fff; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wl-in { display: inline-block; margin-left: 12px; padding: 0 10px; border-radius: 12px; line-height: 26px; font-size: 19px; background: #e2c27a; color: #15100a; }
 .wl-two .wl-act { position: absolute; right: 20px; top: 26px; margin: 0; }
+
+/* „Auf Fernseher“: Linien-Symbole der App statt bunter Zeichen, Auswahl als einheitliche Liste */
+.mb-cast .modal-buttons .button { display: flex; align-items: center; }
+.mb-cast .btn-svg { margin-right: 18px; vertical-align: 0; flex: none; }
+.tvcast-ic { color: #f4dc9e; line-height: 0; margin-bottom: 14px; }
+.cr-logo svg { color: #f4dc9e; }
+.pb-ic.pb-svg svg { width: 1.3em; height: 1.3em; }

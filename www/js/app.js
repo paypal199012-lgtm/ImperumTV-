@@ -236,7 +236,7 @@
     var toastTimer = null;
     function toast(text, ms) {
         var t = $('#toast');
-        t.textContent = text;
+        t.textContent = String(text).replace(/^(👥|📺|🔔|💬|📱)\s*/, '');
         t.classList.remove('hidden');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { t.classList.add('hidden'); }, ms || 3500);
@@ -542,6 +542,17 @@
 
     // Einfache Symbole als SVG (Fernseher haben nicht immer passende Schriftzeichen)
     var ICONS = {
+        rw: '<path d="M20.500 5.500l-8 6.500 8 6.500zM11.500 5.500l-8 6.500 8 6.500z"/>',
+        aspect: '<rect x="2.500" y="5" width="19" height="14" rx="2"/><path d="M6 11V8.500h2.500M18 13v2.500h-2.500"/>',
+        swap: '<path d="M4 8.500h15M15.500 5l3.500 3.500L15.500 12M20 15.500H5M8.500 12L5 15.500 8.500 19"/>',
+        scrub: '<path d="M2.500 12h19"/><circle cx="12" cy="12" r="3.500" fill="currentColor"/>',
+        quality: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/>',
+        airplay: '<path d="M7 17H4.500a2 2 0 0 1-2-2V6.500a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H17"/><path d="M12 14.500l5 6H7z"/>',
+        keyb: '<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/>',
+        phone: '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
+        remote: '<rect x="7.500" y="2.500" width="9" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10.500 13.500h.01M13.500 13.500h.01M10.500 17h.01M13.500 17h.01"/>',
+        stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>',
         thumbup: '<path d="M7 10.5l4-7.5a2.300 2.300 0 0 1 2.300 2.300V9h5.200a2 2 0 0 1 2 2.300l-1.200 7a2 2 0 0 1-2 1.700H7z"/><path d="M7 10.500H3.500V20H7"/>',
         thumbdn: '<path d="M17 13.500l-4 7.500a2.300 2.300 0 0 1-2.300-2.300V15H5.500a2 2 0 0 1-2-2.300l1.200-7a2 2 0 0 1 2-1.700H17z"/><path d="M17 13.500h3.500V4H17"/>',
         bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.8 2H4.2z"/><path d="M10 21h4"/>',
@@ -606,7 +617,7 @@
         '↺': 'resume', '💤': 'moon', '🌙': 'moon', '🎭': 'users', '🍥': 'series', '🌍': 'globe', '📄': 'list', '📋': 'list', '🔄': 'refresh', '📊': 'bars', '📶': 'bars', '📴': 'power', '🔌': 'power',
         '⏭': 'ff', '🗣️': 'mic', '🚦': 'light', '🚩': 'flag', '🏠': 'home', '👤': 'user', '📅': 'epg', '⌨️': 'grid', '✨': 'spark', '🌬': 'thermo', '▶': 'play' };
     /** Text ohne das Symbol davor bzw. dahinter („🔔  Erinnern“ → „Erinnern“) */
-    function noSym(t) { return String(t).replace(/^[^0-9A-Za-zÀ-ÿ„“«"(¿¡]+/, '').replace(/\s*(👍|👎)\s*$/, ''); }
+    function noSym(t) { return String(t).replace(/^[^0-9A-Za-zÀ-ɏͰ-Ͽἀ-῿„“«"(¿¡]+/, '').replace(/\s*(👍|👎)\s*$/, ''); }
     function symNode(cls, s) {
         var n = h('div', cls);
         if (SYM[s] && ICONS[SYM[s]]) s = '@' + SYM[s];
@@ -18263,7 +18274,8 @@
             if (!scr || !head) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
             if (!el) { el = h('div', 'tvcast-note'); el.id = 'tvcast-note'; $('#stage').appendChild(el); }
             el.innerHTML = '';
-            el.appendChild(h('div', 'tvcast-head', head));
+            var hi = h('div', 'tvcast-ic'); hi.innerHTML = icon('tv', 54); el.appendChild(hi);
+            el.appendChild(h('div', 'tvcast-head', noSym(head)));
             if (sub) el.appendChild(h('div', 'tvcast-sub', sub));
             if (tip) el.appendChild(h('div', 'tvcast-tip', tip));
         },
@@ -18377,20 +18389,20 @@
         menu: function (scr) {
             var self = this;
             if (this.on) {
-                var rb = this.dev && this.dev.imp ? [{ label: T("🎮  Fernbedienung"), primary: true, action: function () { CastRemote.off = false; Storage.set('castRemoteOff', false); CastRemote.show(scr); } }] : [];
-                Modal.open(Tf("📺 Läuft auf {0}", [this.dev.name]), T("Umschalten geht hier in der App – der Fernseher folgt."), rb.concat([
-                    { label: T("📱  Am Handy weiterschauen"), primary: true, action: function () { self.backHome(scr); } },
-                    { label: T("📺  Anderen Fernseher wählen"), action: function () { self.scan(scr, ''); } },
-                    { label: T("■  Wiedergabe am Fernseher beenden"), action: function () { self.stop(); scr.close(); } },
-                    { label: T("Schließen") }
-                ]));
+                var rb = this.dev && this.dev.imp ? [{ svg: icon('remote', 36), label: noSym(T("🎮  Fernbedienung")), primary: true, action: function () { CastRemote.off = false; Storage.set('castRemoteOff', false); CastRemote.show(scr); } }] : [];
+                Modal.open(noSym(Tf("📺 Läuft auf {0}", [this.dev.name])), T("Umschalten geht hier in der App – der Fernseher folgt."), rb.concat([
+                    { svg: icon('phone', 36), label: noSym(T("📱  Am Handy weiterschauen")), primary: true, action: function () { self.backHome(scr); } },
+                    { svg: icon('tv', 36), label: noSym(T("📺  Anderen Fernseher wählen")), action: function () { self.scan(scr, ''); } },
+                    { svg: icon('stop', 36), label: noSym(T("■  Wiedergabe am Fernseher beenden")), action: function () { self.stop(); scr.close(); } },
+                    { svg: icon('close', 36), label: T("Schließen") }
+                ]), { icon: 'tv', cls: 'modal-list mb-cast' });
                 return;
             }
             this.scan(scr, '');
         },
         scan: function (scr, ip) {
             var self = this;
-            Modal.open(T("Auf Fernseher abspielen"), T("Suche Fernseher im WLAN …"), [{ label: T("Abbrechen"), action: function () { self.waiting = null; } }]);
+            Modal.open(T("Auf Fernseher abspielen"), T("Suche Fernseher im WLAN …"), [{ svg: icon('close', 36), label: T("Abbrechen"), action: function () { self.waiting = null; } }], { icon: 'tv', cls: 'modal-list mb-cast' });
             this.waiting = scr;
             clearTimeout(this.waitT);
             this.waitT = setTimeout(function () { if (self.waiting) { var w = self.waiting; self.waiting = null; self.list(w); } }, 12000);
@@ -18408,24 +18420,24 @@
             function pick(d) { return function () { self.listing = null; self.on = true; self.dev = d; self.posNext = wasPos; self.send(scr); scr.showOverlay(); }; }
             Object.keys(this.imp).forEach(function (k) {
                 var d = self.imp[k];
-                b.push({ label: '📺  ' + d.name + ' · ImperumTV', primary: !b.length, action: pick(d) });
+                b.push({ svg: icon('tv', 36), label: d.name + ' · ImperumTV', primary: !b.length, action: pick(d) });
             });
             this.devs.forEach(function (d) {
-                b.push({ label: '📺  ' + d.name, primary: !b.length, action: pick(d) });
+                b.push({ svg: icon('tv', 36), label: d.name, primary: !b.length, action: pick(d) });
             });
-            if (AB && AB.airplayPick) b.push({ label: T("▭  Smart-TV mit AirPlay (Samsung, LG, Sony …)"), action: function () { self.listing = null; self.airplay(scr); } });
-            b.push({ label: T("🔄  Erneut suchen"), primary: !b.length, action: function () { self.scan(scr, ''); } });
-            b.push({ label: T("⌨  IP-Adresse eingeben"), action: function () {
+            if (AB && AB.airplayPick) b.push({ svg: icon('airplay', 36), label: noSym(T("▭  Smart-TV mit AirPlay (Samsung, LG, Sony …)")), action: function () { self.listing = null; self.airplay(scr); } });
+            b.push({ svg: icon('refresh', 36), label: noSym(T("🔄  Erneut suchen")), primary: !b.length, action: function () { self.scan(scr, ''); } });
+            b.push({ svg: icon('keyb', 36), label: noSym(T("⌨  IP-Adresse eingeben")), action: function () {
                 setTimeout(function () {
                     textDialog(T("IP-Adresse des Fernsehers"), T("Steht am Fernseher unter Einstellungen → Netzwerk, z. B. 192.168.1.23"), '', function (v) {
                         v = String(v || '').trim(); if (v) self.scan(scr, v);
                     });
                 }, 0);
             } });
-            b.push({ label: T("Abbrechen"), action: function () { self.listing = null; } });
+            b.push({ svg: icon('close', 36), label: T("Abbrechen"), action: function () { self.listing = null; } });
             Modal.open(T("Auf Fernseher abspielen"), this.devs.length || Object.keys(this.imp).length
                 ? T("Wähle deinen Fernseher. „ImperumTV“: dein Fire TV mit derselben Wiedergabeliste – die App muss dort offen sein.")
-                : T("Kein Fernseher gefunden. Ist er eingeschaltet und im selben WLAN? Am iPhone muss „Lokales Netzwerk“ für ImperumTV erlaubt sein (iPhone-Einstellungen → ImperumTV)."), b);
+                : T("Kein Fernseher gefunden. Ist er eingeschaltet und im selben WLAN? Am iPhone muss „Lokales Netzwerk“ für ImperumTV erlaubt sein (iPhone-Einstellungen → ImperumTV)."), b, { icon: 'tv', cls: 'modal-list mb-cast' });
         }
     };
 
@@ -18616,7 +18628,7 @@
             var now = h('div', 'cr-now');
             var logo = h('div', 'cr-logo');
             if (it.logo) { var im = h('img'); im.src = it.logo; im.onerror = function () { im.style.display = 'none'; }; logo.appendChild(im); }
-            else logo.textContent = scr.kind === 'live' ? '📺' : '🎬';
+            else logo.innerHTML = icon(scr.kind === 'live' ? 'tv' : 'film', 54);
             now.appendChild(logo);
             var nt = h('div', 'cr-nowt');
             this.nowName = h('b', null, it.name || '');
@@ -18694,7 +18706,7 @@
         },
         bottomBar: function (el, scr) {
             var bottom = h('div', 'cr-bottom');
-            this.btn(bottom, 'cr-b gold', TvCast.ipad() ? T("📱 Aufs iPad") : T("📱 Aufs Handy"), function () { TvCast.backHome(scr); });
+            this.btn(bottom, 'cr-b gold', icon('phone', 30) + ' ' + noSym(TvCast.ipad() ? T("📱 Aufs iPad") : T("📱 Aufs Handy")), function () { TvCast.backHome(scr); });
             this.btn(bottom, 'cr-b', T("■ Beenden"), function () { TvCast.stop(); scr.close(); });
             el.appendChild(bottom);
         },
@@ -19783,11 +19795,18 @@
         banner.appendChild(head);
 
         // Runde Symbol-Knöpfe; der Name erscheint nur über dem markierten Knopf
-        var buttons = h('div', 'pb-buttons'), moonSvg = icon('moon', 34);
+        var buttons = h('div', 'pb-buttons');
+        // Alle Knöpfe als Linien-Symbole der App – Zeichen wie ⏭ ▶ 📺 zeigt das iPhone sonst als buntes Emoji
+        var BAR_IC = { '☾': 'moon', '📺': 'tv', '👥': 'users', '❚❚': 'pause!', '▶': 'play!', '«': 'rw', '»': 'ff', '⏭': 'next', '»|': 'next', '☰': 'list', '●': 'rec', '▭': 'aspect', '♪': 'sound', '☆': 'star', '★': 'star!', '⇄': 'swap', '⇆': 'scrub', '◎': 'quality' };
+        function icon2(n) {
+            var full = n.slice(-1) === '!', out = icon(full ? n.slice(0, -1) : n, 34);
+            return full ? out.replace('fill="none"', 'fill="currentColor"') : out;
+        }
         function btn(key, icon, label, action) {
             var b = h('div', 'pb-btn');
             var pi = h('span', 'pb-ic');
-            if (icon === '☾') pi.innerHTML = moonSvg; else pi.textContent = icon;        // „☾“ zeigt Fire TV nur als Kästchen
+            var bi = BAR_IC[icon];
+            if (bi) { pi.innerHTML = icon2(bi); pi.classList.add('pb-svg'); } else pi.textContent = icon;        // „☾“ zeigt Fire TV nur als Kästchen
             b.appendChild(pi);
             b.appendChild(h('span', 'pb-tip', label));
             focusable(b, key, function () { action(); self.showOverlay(); }, 'player');
