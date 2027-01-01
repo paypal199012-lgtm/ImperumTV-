@@ -154,7 +154,7 @@ struct RootView: View {
             TVTime.load()
             SameAcc.shared.store = store; SameAcc.shared.engine = engine
             ListSync.shared.store = store
-            Handy.shared.store = store; Handy.shared.resume = resume; Handy.shared.engine = engine
+            Handy.shared.store = store; Handy.shared.resume = resume; Handy.shared.engine = engine; Handy.shared.nav = nav
             SupportChat.shared.start()                 // Antworten vom Support melden
             Reminders.shared.start()                   // gemerkte Sendungen: beim Start fragen, ob umgeschaltet wird
             RemoteFlags.start(nav: nav, store: store)   // Befehle aus dem Admin schon während des Ladens abholen

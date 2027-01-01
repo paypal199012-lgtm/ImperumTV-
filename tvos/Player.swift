@@ -37,12 +37,15 @@ final class PlayerEngine: ObservableObject {
     var noResume = false
     @Published var title = ""
     @Published var buffering = false
-    @Published var playing = false { didSet { if playing && !gotPicture && item != nil { gotPicture = true; SameAcc.shared.picture(self) } } }
+    @Published var playing = false { didSet { if playing && !gotPicture && item != nil { gotPicture = true; SameAcc.shared.picture(self); noteUse() } } }
     @Published var position: Double = 0
     @Published var duration: Double = 0
     @Published var error: String?
     @Published var usingVLC = false
     @Published var notice: String?
+    /// Taste von der Handy-Seite, solange das Vollbild offen ist (das Vollbild behandelt sie wie die Fernbedienung)
+    struct RemoteKey: Equatable { let key: String; let id = UUID() }
+    @Published var remoteKey: RemoteKey?
     /// Bildformat: fit (ganzes Bild), fill (zoomen), stretch (strecken), zoom (stärker zoomen) oder festes Format 16:9 / 4:3 / 21:9
     @Published var gravity: String = UserDefaults.standard.string(forKey: "tv.gravity") ?? "fit"
     /// Schlaf-Timer: Zeitpunkt, zu dem angehalten wird
@@ -485,6 +488,16 @@ final class PlayerEngine: ObservableObject {
         return true
     }
 
+    /// Sender lief 10 Sekunden: für „zuletzt geschaut“ und die Vorschläge zum Aufräumen auf der Handy-Seite
+    private func noteUse() {
+        guard kind == .live, let it = item else { return }
+        let g = playGen
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if let self = self, self.playGen == g, self.item?.id == it.id, let st = Handy.shared.store { CatUse.note(it, st) }
+        }
+    }
+
     /// Verbindung loslassen, Titel aber behalten (für „Noch einmal versuchen“)
     func halt() {
         stallTask?.cancel(); vodWatch?.cancel()
@@ -865,34 +878,14 @@ struct PlayerScreen: View {
             }
             .buttonStyle(PlainPress())
             .focused($focused)
-            .onMoveCommand { dir in
-                if let m = menu {
-                    let n = menuItems(m).count
-                    if dir == .up { menuSel = max(0, menuSel - 1) }
-                    if dir == .down { menuSel = min(max(0, n - 1), menuSel + 1) }
-                    return
-                }
-                // Leiste offen: links/rechts springt von Knopf zu Knopf (nicht spulen), runter schließt die Leiste
-                if osd, let f = barSel ?? barFocus {
-                    let keys = barKeys()
-                    let i = keys.firstIndex(of: f) ?? 0
-                    switch dir {
-                    case .left: if i > 0 { barSel = keys[i - 1]; barFocus = barSel }; showOSD()
-                    case .right: if i < keys.count - 1 { barSel = keys[i + 1]; barFocus = barSel }; showOSD()
-                    case .down: hideBar()
-                    default: showOSD()
-                    }
-                    return
-                }
-                // Live: noch kein Knopf gewählt → links/rechts (auch Wischen) wählt gleich den Knopf neben „Pause“
-                if engine.kind == .live && (dir == .left || dir == .right) { showBar(dir == .left ? "prev" : "next"); return }
-                // Sender umschalten bzw. spulen nur mit Drücken – bloßes Wischen wird ignoriert (einstellbar)
-                if TVRemote.clickOnly && TVRemote.shared.wasSwipe() { return }
-                switch dir {
-                case .up: if engine.kind == .live { step(-1) } else { showBar() }
-                case .down: if engine.kind == .live { step(1) } else { showBar() }
-                case .left: if engine.kind != .live { engine.seek(by: -10) }; showOSD()
-                case .right: if engine.kind != .live { engine.seek(by: 10) }; showOSD()
+            .onMoveCommand { dir in moved(dir) }
+            .onChange(of: engine.remoteKey) { _, k in
+                switch k?.key {
+                case "up": moved(.up)
+                case "down": moved(.down)
+                case "left": moved(.left)
+                case "right": moved(.right)
+                case "ok": okPressed()
                 default: break
                 }
             }
@@ -952,6 +945,39 @@ struct PlayerScreen: View {
             guard engine.kind == .live, let it = engine.item else { epgNow = nil; return }
             let l = await store.epg(it)
             epgNow = l.first { ($0.start ?? .distantFuture) <= TVTime.now && ($0.end ?? .distantPast) > TVTime.now } ?? l.first
+        }
+    }
+
+    /// Richtungstaste (Fernbedienung oder Handy-Seite)
+    private func moved(_ dir: MoveCommandDirection) {
+        if let m = menu {
+            let n = menuItems(m).count
+            if dir == .up { menuSel = max(0, menuSel - 1) }
+            if dir == .down { menuSel = min(max(0, n - 1), menuSel + 1) }
+            return
+        }
+        // Leiste offen: links/rechts springt von Knopf zu Knopf (nicht spulen), runter schließt die Leiste
+        if osd, let f = barSel ?? barFocus {
+            let keys = barKeys()
+            let i = keys.firstIndex(of: f) ?? 0
+            switch dir {
+            case .left: if i > 0 { barSel = keys[i - 1]; barFocus = barSel }; showOSD()
+            case .right: if i < keys.count - 1 { barSel = keys[i + 1]; barFocus = barSel }; showOSD()
+            case .down: hideBar()
+            default: showOSD()
+            }
+            return
+        }
+        // Live: noch kein Knopf gewählt → links/rechts (auch Wischen) wählt gleich den Knopf neben „Pause“
+        if engine.kind == .live && (dir == .left || dir == .right) { showBar(dir == .left ? "prev" : "next"); return }
+        // Sender umschalten bzw. spulen nur mit Drücken – bloßes Wischen wird ignoriert (einstellbar)
+        if TVRemote.clickOnly && TVRemote.shared.wasSwipe() { return }
+        switch dir {
+        case .up: if engine.kind == .live { step(-1) } else { showBar() }
+        case .down: if engine.kind == .live { step(1) } else { showBar() }
+        case .left: if engine.kind != .live { engine.seek(by: -10) }; showOSD()
+        case .right: if engine.kind != .live { engine.seek(by: 10) }; showOSD()
+        default: break
         }
     }
 

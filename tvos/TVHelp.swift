@@ -273,7 +273,7 @@ final class RemoteHelp: ObservableObject {
     }
 
     /// Befehl vom Support ausführen
-    private func run(_ c: String) {
+    func run(_ c: String) {
         guard let nav = nav else { return }
         switch c {
         case "key:back":

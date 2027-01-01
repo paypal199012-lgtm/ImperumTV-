@@ -474,7 +474,10 @@ struct SearchScreen: View {
             .place(40, 200, 1840, 880)
         }
         .frame(width: 1920, height: 1080)
-        .onAppear { fieldFocus = true }
+        .onAppear { fieldFocus = true; HandyText.shared.open = true; HandyText.shared.value = query }
+        .onDisappear { HandyText.shared.open = false }
+        .onChange(of: query) { _, v in HandyText.shared.value = v }
+        .onReceive(HandyText.shared.$incoming) { v in if let v = v, v != query { query = v } }
     }
 }
 

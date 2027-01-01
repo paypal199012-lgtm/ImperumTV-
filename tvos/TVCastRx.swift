@@ -97,6 +97,7 @@ final class CastRx {
 
     private func handle(_ p: [String: Any]) {
         guard let from = p["from"] as? String, !from.isEmpty, let c = p["c"] as? [String: Any], let k = c["k"] as? String else { return }
+        if from == "handy" { Handy.shared.push(k); return }        // Handy-Seite (gemerktes Handy oder neuer Wunsch)
         switch k {
         case "ping": send(from, ["k": "pong", "n": "Apple TV", "st": state() ?? NSNull()])
         case "play": ctl = from; play(c)
@@ -149,7 +150,7 @@ final class CastRx {
         }
     }
 
-    private func play(_ c: [String: Any]) {
+    func play(_ c: [String: Any]) {
         guard let st = store, let e = engine, let nav = nav else { return }
         let kind = c["kind"] as? String ?? "live"
         if kind == "live" {
