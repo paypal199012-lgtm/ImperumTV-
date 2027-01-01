@@ -131,7 +131,7 @@ final class Handy: ObservableObject {
             sentAt = Date(); dirty = false; counts = now
         }
         if !locked {
-            short["now"] = nowPlaying() ?? NSNull()
+            short["now"] = (connected ? nowPlaying() : nil) ?? NSNull()      // nur, solange wirklich ein Handy verbunden ist
             short["inp"] = HandyText.shared.open ? ["v": HandyText.shared.value, "p": "Sender, Filme oder Serien suchen"] as Any : NSNull()
             short["sl"] = engine?.sleepAt.map { max(1, Int(($0.timeIntervalSinceNow / 60).rounded(.up))) } ?? 0
         }

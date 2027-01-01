@@ -44,7 +44,9 @@ jobs:
       TV_VERSION: '1.18'
       WHATS_NEW: |
         • Filme und Serien: Auf der Seite steht jetzt, wann dein Anbieter sie hinzugefügt hat. Bei Serien siehst du auch den Tag der neuesten Folge, wenn der Anbieter ihn mitschickt.
-        • Kleine Verbesserungen.
+        • Am Handy bearbeiten: QR-Code scannen und Apple TV vom Sofa aus bedienen, dazu Favoriten, Kategorien und Einstellungen ordnen.
+        • Favoriten und Ausgeblendetes sind auf allen deinen Geräten gleich.
+        • Einstellungen: Jeder Punkt öffnet jetzt eine erklärte Auswahl.
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'tv.imperum.app' }}
     steps:
       - uses: actions/checkout@v4

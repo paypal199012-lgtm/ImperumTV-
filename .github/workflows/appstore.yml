@@ -44,6 +44,9 @@ jobs:
       APP_VERSION: '1.28'            # neue App-Store-Version: bei jedem Einreichen erhöhen
       WHATS_NEW: |
         • Filme und Serien: Auf der Seite steht jetzt, wann dein Anbieter sie hinzugefügt hat. Bei Serien siehst du auch den Tag der neuesten Folge, wenn der Anbieter ihn mitschickt.
+        • Am Handy bearbeiten: QR-Code scannen und Favoriten, Kategorien und Einstellungen bequem auf einem anderen Handy oder Tablet ordnen.
+        • Ausgeblendete Sender und Kategorien sind auf allen deinen Geräten gleich.
+        • Einstellungen: Jeder Punkt öffnet jetzt eine erklärte Auswahl.
         • Neue Sprachen: Türkisch und Griechisch, mit eigener Tastatur für die Suche.
         • Behoben: Die App konnte sich beim Schauen in seltenen Fällen von selbst beenden.
     steps:

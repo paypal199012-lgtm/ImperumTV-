@@ -18549,7 +18549,7 @@
                 this.sentAt = Date.now(); this.dirty = false; this.loaded = loaded;
             }
             if (!this.remote) {
-                try { this.kurz.now = this.now(); this.kurz.inp = this.field(); this.kurz.sl = Sleep.active() ? Sleep.minutesLeft() : 0; kj = JSON.stringify(this.kurz); } catch (eK) { kj = ''; }
+                try { this.kurz.now = this.connected() ? this.now() : null; this.kurz.inp = this.field(); this.kurz.sl = Sleep.active() ? Sleep.minutesLeft() : 0; kj = JSON.stringify(this.kurz); } catch (eK) { kj = ''; }
                 if (kj && kj !== this.kurzJs) { fd = JSON.parse(kj); this.kurzJs = kj; }
             }
             this.busy = true;
