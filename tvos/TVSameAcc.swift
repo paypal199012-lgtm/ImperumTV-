@@ -126,26 +126,30 @@ final class SameAcc: ObservableObject {
         mark()
         watchTask?.cancel()
         watchTask = Task { [weak self, weak eng] in
-            func alive() -> Bool { !Task.isCancelled && eng?.playGen == gen && eng?.item != nil }
             try? await Task.sleep(nanoseconds: 3_500_000_000)
-            guard let self = self, alive() else { return }
+            guard let self = self, self.alive(eng, gen) else { return }
             let w = await self.others()
-            guard alive() else { return }
-            if w > 0 { let x = await self.ask(); guard alive() else { return }; self.tell(w, x?.max ?? 0) }
+            guard self.alive(eng, gen) else { return }
+            if w > 0 { let x = await self.ask(); guard self.alive(eng, gen) else { return }; self.tell(w, x?.max ?? 0) }
             else {
                 try? await Task.sleep(nanoseconds: clean ? 5_000_000_000 : 66_000_000_000)
-                guard alive(), let a = await self.ask(), alive() else { return }
+                guard self.alive(eng, gen), let a = await self.ask(), self.alive(eng, gen) else { return }
                 if a.n > 1 {
                     try? await Task.sleep(nanoseconds: 12_000_000_000)
-                    guard alive(), let b = await self.ask(), alive() else { return }
+                    guard self.alive(eng, gen), let b = await self.ask(), self.alive(eng, gen) else { return }
                     if b.n > 1 { self.tell(b.n - 1, b.max) }
                 }
             }
-            while alive() {
+            while self.alive(eng, gen) {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
-                if alive() { self.mark() }
+                if self.alive(eng, gen) { self.mark() }
             }
         }
+    }
+
+    private func alive(_ eng: PlayerEngine?, _ gen: Int) -> Bool {
+        guard !Task.isCancelled, let e = eng else { return false }
+        return e.playGen == gen && e.item != nil
     }
 
     private func tell(_ others: Int, _ max: Int) {
