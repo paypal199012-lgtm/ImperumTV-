@@ -43,6 +43,7 @@ final class Handy: ObservableObject {
     /// Profil und eigene Änderungen am Fernseher beim letzten Durchgang
     private var prof = ""
     private var mark = 0
+    private var slept = false
 
     var available: Bool {
         guard let st = store, !Profiles.isKids else { return false }
@@ -112,6 +113,8 @@ final class Handy: ObservableObject {
 
     /// Ein Durchgang: Stand schicken, Wünsche holen. Gibt die Pause bis zum nächsten zurück (0 = beendet)
     private func tick() async -> Double {
+        // App nicht vorn oder Apple TV aus: ruhen und nichts ausführen, sonst liefe der Ton wieder an
+        if UIApplication.shared.applicationState != .active { slept = true; return 5 }
         let alone = !windowOpen && !connected && Date().timeIntervalSince(since) > 60
         if Profiles.isKids || alone || Date().timeIntervalSince(since) > 7200 { stop(); return 0 }
         guard let st = store else { stop(); return 0 }
@@ -139,6 +142,7 @@ final class Handy: ObservableObject {
             let d = try await RemoteAPI.rpc("handy_tv", ["p_mac": ids.mac, "p_key": ids.key, "p_tok": token, "p_state": body,
                                                          "p_find": f ?? NSNull(), "p_done": done, "p_end": false])
             guard on else { return 0 }
+            if UIApplication.shared.applicationState != .active { slept = true; sent = Data(); shortSent = Data(); return 5 }
             guard tok == token else { return 0.05 }                // Antwort einer schon beendeten Verbindung
             let r = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any]) ?? [:]
             if (r["ok"] as? Bool) != true {
@@ -149,10 +153,13 @@ final class Handy: ObservableObject {
             fails = 0; if bad { bad = false }
             phone = (r["phone"] as? NSNumber)?.doubleValue
             var did = 0, quick = false
+            let old = slept
+            slept = false
             for o in (r["ops"] as? [[String: Any]]) ?? [] {
                 let n = (o["n"] as? NSNumber)?.intValue ?? 0
                 guard n > done else { continue }
                 done = n
+                if old && ["find", "key", "text", "epg", "film", "chans", "play", "search", "sleep"].contains(o["t"] as? String ?? "") { continue }   // lag dort, während der Fernseher aus war
                 if neu || Profiles.currentId != who { continue }                                 // galt noch dem vorherigen Profil
                 if ["find", "key", "text", "epg", "film", "chans", "play", "search"].contains(o["t"] as? String ?? "") { quick = true } else { did += 1 }
                 perform(o)
