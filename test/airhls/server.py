@@ -13,4 +13,5 @@ class H(http.server.BaseHTTPRequestHandler):
                 time.sleep(.02)
         except Exception: pass
     def log_message(s,*a): pass
+import socket; socket.getfqdn=lambda *a: 'localhost'
 http.server.ThreadingHTTPServer(('127.0.0.1',8099),H).serve_forever()
