@@ -3910,7 +3910,9 @@
             var sure = this.isFull(this.sure()), tries = this.idle() ? 2 : 5;
             var eben = Math.abs(Date.now() - this.last) < 15000;      // eben hatten noch wir den Platz
             clearTimeout(this.t);
+            var g0 = this.gen;
             this.look().then(function (r) {
+                if (g0 !== self.gen && Player.url) return;                // inzwischen läuft etwas anderes: das darf diese Antwort nicht anhalten
                 if (r.v === 'frei' || r.v === '?') { if (r.v === 'frei') self.sure(null); cb(null); return; }
                 if (r.v === 'voll' || sure || rejected) { self.sure(r.x.max > 0 ? r.x : null); cb(r.x); return; }
                 if (eben) { cb(null); return; }
@@ -3923,6 +3925,7 @@
                 (function again(n) {
                     setTimeout(function () {
                         self.look().then(function (y) {
+                            if (Player.url) return;                       // inzwischen selbst etwas eingeschaltet
                             if (y.v === 'frei' || y.v === '?') { self.okUrl = u; self.okAt = Date.now(); cb(null, true); }
                             else if (y.v === 'zahl' && n > 1) again(n - 1);
                             else { self.sure(y.x.max > 0 ? y.x : null); cb(y.x, true); }
@@ -3992,6 +3995,7 @@
                 { label: T("Zurück"), cls: 'sl-w', action: function () { if (Nav.top() === scr) Nav.back(); } }
             ], { cls: 'mb-sleep mb-same', icon: 'users' });
             var box = Modal.node;
+            Modal.onBack = function () { if (Nav.top() === scr) Nav.back(); };                // Zurück-Taste wie der Knopf „Zurück“, sonst bliebe das Bild schwarz
             this.wait(function () { return !!box && Modal.node === box && Nav.top() === scr; }, function () {
                 Modal.close(); toast(T("Jetzt ist ein Platz frei – es geht los …"), 3000); go();
             });
@@ -8624,6 +8628,9 @@
             if (!this.node) return;
             this.node.classList.add('modal-list');
             if (buttons.length > 7) this.node.classList.add('modal-many');
+            // Erst jetzt steht die Liste untereinander: gewählten Eintrag in die Mitte (ohne Rechtecke – das Fenster wächst gerade noch auf)
+            var li = this.node.querySelector('.modal-buttons'), fc = Focus.cur;
+            if (li && fc && li.contains(fc)) li.scrollTop = Math.max(0, fc.offsetTop - (li.clientHeight - fc.offsetHeight) / 2);
         },
         /** Fenster mit eigenem Inhalt (z. B. Tastatur). onClose: läuft einmal, wenn es zugeht (Knopf, Zurück oder ein anderes Fenster) */
         openBox: function (box, firstFocus, onClose) {
@@ -8640,7 +8647,7 @@
             if (firstFocus) Focus.set(firstFocus);
         },
         close: function () {
-            this.pinInput = null;
+            this.pinInput = null; this.onBack = null;
             if (!this.node) return;
             if (document.activeElement && this.node.contains(document.activeElement)) document.activeElement.blur();
             this.node.parentNode.removeChild(this.node);
@@ -21737,7 +21744,7 @@
                 e.preventDefault();
                 return;
             }
-            if (k === KEY.BACK || k === KEY.ESC || k === KEY.BACKSPACE) { Modal.pinInput = null; Modal.close(); e.preventDefault(); return; }
+            if (k === KEY.BACK || k === KEY.ESC || k === KEY.BACKSPACE) { var mb = Modal.onBack; Modal.pinInput = null; Modal.close(); if (mb) mb(); e.preventDefault(); return; }
             // ◀ ▶ in Fenstern: findet die Suche nach dem Nachbarn nichts, einfach zum vorigen/nächsten Knopf
             var mvDir = k === KEY.LEFT ? 'left' : k === KEY.UP ? 'up' : k === KEY.RIGHT ? 'right' : k === KEY.DOWN ? 'down' : '';
             if (mvDir) {

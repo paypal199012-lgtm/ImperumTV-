@@ -33,7 +33,7 @@ final class Handy: ObservableObject {
     private var since = Date()
     private var counts = -1
     /// Kurze Antworten (Suche, Programm, Filmseite, was läuft): ein Objekt, das nur bei Änderungen verschickt wird
-    private(set) var short: [String: Any] = [:]
+    private var short: [String: Any] = [:]
     private var shortSent = Data()
     /// ohne QR-Code verbunden und Kinderschutz an: erst die PIN am Handy, vorher geht nichts raus
     private var locked = false
@@ -591,16 +591,11 @@ struct HandyScreen: View {
     @State private var qr: UIImage?
 
     private let points = ["Fernseher vom Sofa aus bedienen", "Favoriten hinzufügen, entfernen und ordnen", "Kategorien aus- und einblenden", "Die wichtigsten Einstellungen ändern"]
+    private static func day(_ d: Date) -> String { let c = Calendar.current.dateComponents([.day, .month], from: d); return String(format: "%02d.%02d.", c.day ?? 1, c.month ?? 1) }
     private struct Phone: Identifiable { let id: String; let name: String; let at: Date }
     @State private var phones: [Phone]?
-    #if DEBUG
-    static var probe = false
-    #endif
 
     private func load(_ remove: String? = nil) {
-        #if DEBUG
-        if HandyScreen.probe { phones = [Phone(id: "a", name: "iPhone", at: Date()), Phone(id: "b", name: "Android-Handy", at: Date(timeIntervalSinceNow: -200000))]; return }
-        #endif
         let i = DeviceIdentity.load()
         Task {
             guard let d = try? await RemoteAPI.rpc("handy_liste", ["p_mac": i.mac, "p_key": i.key, "p_weg": remove as Any? ?? NSNull()]),
@@ -619,7 +614,7 @@ struct HandyScreen: View {
             Text("Gemerkte Handys").font(UI.font(42, .bold)).foregroundColor(UI.text)
             Text(l.isEmpty ? "Noch kein Handy gemerkt. Scanne den Code und tippe am Handy auf „Merken“." : "Diese Handys verbinden sich ohne QR-Code, solange ImperumTV offen ist. Drück auf eines, um es zu entfernen.")
                 .font(UI.font(26)).foregroundColor(UI.gold2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
-            ForEach(l) { p in button(p.id, p.name + " · zuletzt am " + p.at.formatted(.dateTime.day(.twoDigits).month(.twoDigits))) { load(p.id) } }
+            ForEach(l) { p in button(p.id, p.name + " · zuletzt am " + Self.day(p.at)) { load(p.id) } }
             if handy.connected { button("off", "Verbindung trennen") { handy.stop(); nav.pop() } }
             button("zu", "Zurück") { phones = nil; if handy.token.isEmpty || !handy.active { handy.start(); qr = QRCodeView.make(handy.link) } }
         }
@@ -677,11 +672,7 @@ struct HandyScreen: View {
         .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
         .place(0, 0, 1920, 1080, alignment: .center)
         .defaultFocus($focus, "ok")
-        .onAppear { handy.start(); handy.windowOpen = true; qr = QRCodeView.make(handy.link)
-            #if DEBUG
-            if HandyScreen.probe { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { load() } }
-            #endif
-        }
+        .onAppear { handy.start(); handy.windowOpen = true; qr = QRCodeView.make(handy.link) }
         .onDisappear { handy.windowOpen = false; ListSync.shared.soon(force: true) }
     }
 
