@@ -2784,3 +2784,9 @@ body.lite .tile-live { box-shadow: none !important; }
 .tvcast-ic { color: #f4dc9e; line-height: 0; margin-bottom: 14px; }
 .cr-logo svg { color: #f4dc9e; }
 .pb-ic.pb-svg svg { width: 1.3em; height: 1.3em; }
+.cast-remote.notch { padding-top: 62px; padding-bottom: 26px; }
+.cast-remote .cr-btn svg { display: block; flex: none; }
+.cast-remote .cr-chip svg, .cast-remote .cr-b svg { margin-right: 7px; }
+.cast-remote .cr-chip svg:last-child:not(:first-child) { margin: 0 0 0 7px; }
+.cast-remote .cr-turn { padding: 5px 9px; }
+.cast-remote .cr-nowt span.bad { color: #ff9a8a; white-space: normal; }

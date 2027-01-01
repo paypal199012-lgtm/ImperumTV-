@@ -541,6 +541,7 @@ final class WebAppController: UIViewController, WKScriptMessageHandler, WKNaviga
             deviceMacKey: function () { return S.mk; },
             usingVlc: function () { return !!S.vlcNow; },
             airOn: function () { return !!S.air; },
+            airTv: function () { return S.airTv || ''; },
             codecCaps: function () { return S.caps || ''; },
             tzMinutes: function () { return S.tz; },
             netInfo: function () { return '{"kbps":' + (S.kbps || 0) + '}'; },
@@ -709,6 +710,13 @@ final class NativePlayer {
 
     /// Ton geht gerade per AirPlay an ein anderes Gerät und der Bildschirm wird nicht gespiegelt (beim Spiegeln kommt auch das VLC-Bild an)
     private(set) var airVideo = false
+    /// Name des Fernsehers, auf dem das Bild gerade läuft (leer = keiner) – dafür zeigt die Oberfläche die Fernbedienung
+    var airName: String {
+        guard onAirPlay, !UIScreen.main.isCaptured else { return "" }
+        let out = AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }
+        guard let o = out else { return "" }
+        return o.portName.isEmpty ? "AirPlay" : o.portName
+    }
     /// Gleich wird ein Fernseher ausgesucht: schon vorher mit dem Apple-Player öffnen, damit iOS ihn als Video erkennt
     var airPrepUntil = Date.distantPast
     var airWant: Bool { airVideo || airPrepUntil > Date() }
@@ -1243,7 +1251,7 @@ final class NativePlayer {
                 }
             }
         }
-        var out: [String: Any] = ["vw": vw, "vh": vh, "fps": fps, "playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "air": airWant, "lb": liveBehindMs(),
+        var out: [String: Any] = ["vw": vw, "vh": vh, "fps": fps, "playing": playing, "pos": (pos * 10).rounded() / 10, "dur": dur.rounded(), "kbps": kbps, "vlcNow": active && useVLC, "air": airWant, "airTv": airName, "lb": liveBehindMs(),
                 "audio": json(tracks("audio")), "text": json(tracks("text"))]
         // TEST Sync-Messung: Zeitmarke des gezeigten Bildes ≈ erste PCR + VLC-Zeit
         if SyncTap.enabled {
