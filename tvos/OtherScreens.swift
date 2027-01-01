@@ -334,9 +334,10 @@ struct FavoritesScreen: View {
     @EnvironmentObject var engine: PlayerEngine
 
     var body: some View {
-        let live = store.live.filter { store.isFav($0, .live) }
-        let movies = store.vod.filter { store.isFav($0, .movie) }
-        let series = store.series.filter { store.isFav($0, .series) }
+        _ = store.unlockTick
+        let live = store.favItems(.live)
+        let movies = store.favItems(.movie)
+        let series = store.favItems(.series)
         ZStack(alignment: .topLeading) {
             ScreenTitle(text: "Favoriten")
             ScrollView(.vertical, showsIndicators: false) {

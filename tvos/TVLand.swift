@@ -214,7 +214,14 @@ extension TVStore {
         let blocked = Set(cats(kind).filter { c in
             used.contains(c.id) && (own.contains(kind.rawValue + ":" + c.name) || (guarded && Parental.locked(kind, c.name)))
         }.map(\.id))
-        return fav.filter { !blocked.contains($0.cat) && !off.contains("\(src)|\($0.id)") }
+        // eigene Reihenfolge, gleich auf allen Geräten
+        let rank = favRank(kind)
+        return fav.filter { !blocked.contains($0.cat) && !off.contains("\(src)|\($0.id)") }.enumerated()
+            .sorted { a, b in
+                let x = rank[a.element.id] ?? Int.max, y = rank[b.element.id] ?? Int.max
+                return x == y ? a.offset < b.offset : x < y
+            }
+            .map(\.element)
     }
 
     /// Länder der geladenen Listen: eigene zuerst (DE, AT, CH), dann nach Zahl der Sender

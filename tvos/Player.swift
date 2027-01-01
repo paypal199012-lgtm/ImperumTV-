@@ -37,7 +37,7 @@ final class PlayerEngine: ObservableObject {
     var noResume = false
     @Published var title = ""
     @Published var buffering = false
-    @Published var playing = false
+    @Published var playing = false { didSet { if playing && !gotPicture && item != nil { gotPicture = true; SameAcc.shared.picture(self) } } }
     @Published var position: Double = 0
     @Published var duration: Double = 0
     @Published var error: String?
@@ -85,6 +85,12 @@ final class PlayerEngine: ObservableObject {
     /// Fehlerbericht zur Wiedergabe: je Titel höchstens einmal pro App-Start
     private var diagSent: Set<String> = []
     private var lastAVError: String?
+    /// Zählt jede neue Wiedergabe; für diese kam schon ein Bild; „schaut schon jemand?“ ist für sie geklärt
+    private(set) var playGen = 0
+    private(set) var gotPicture = false
+    private var gated = false
+    private var startURL: URL?
+    private var startFallback: URL?
 
     /// Echte Bildgröße des laufenden Videos (Schild in der Leiste, z. B. „1080p · 50 fps“) – nil, solange unbekannt
     func videoRes() -> (w: Int, h: Int, fps: Int)? {
@@ -274,7 +280,11 @@ final class PlayerEngine: ObservableObject {
         self.fallback = fallback
         noResume = false
         error = nil
-        if !keepAltState { triedAlt = []; originalId = item.id; lastAVError = nil }
+        if !keepAltState {
+            triedAlt = []; originalId = item.id; lastAVError = nil
+            playGen += 1; gotPicture = false; gated = false; startURL = url; startFallback = fallback
+            SameAcc.shared.started()
+        }
         vodWatch?.cancel()
         self.item = item
         self.kind = kind
@@ -425,6 +435,11 @@ final class PlayerEngine: ObservableObject {
                     self.onStall?(it, "Bild steht länger als 3 s")
                 }
             }
+            // Noch gar kein Bild: erst klären, ob der Zugang schon auf einem anderen Gerät läuft
+            if self.askFirst({ [weak self] in
+                guard let self = self, !self.gotPicture else { return }
+                if !self.tryAlt() { self.reconnect() }
+            }) { return }
             if !self.tryAlt() { self.reconnect() }
         }
     }
@@ -443,12 +458,46 @@ final class PlayerEngine: ObservableObject {
             play(u, item: it, kind: kind, title: title, art: art, startAt: keepAt, keepAltState: true, forceVLC: true)
             return
         }
+        // Kein Bild: erst klären, ob der Zugang schon auf einem anderen Gerät läuft
+        if askFirst({ [weak self] in self?.failed(msg) }) { return }
         if kind == .live && tryAlt() { return }
         vodWatch?.cancel()
         if usingVLC { stopVLC() }
         error = (kind == .live ? "Sender" : "Titel") + " ließ sich nicht abspielen" + (msg.map { " (\($0))" } ?? "")
         setBuffering(false)
         if kind != .live { diagnose(it, msg) }
+    }
+
+    /// true = es wird gerade nachgefragt, danach geht es mit „then“ weiter (oder das Fenster „Es schaut schon jemand“ steht)
+    private func askFirst(_ then: @escaping () -> Void) -> Bool {
+        guard !gated, !gotPicture else { return false }
+        gated = true
+        Task { [weak self] in
+            guard let self = self else { return }
+            switch await SameAcc.shared.blocked(self) {
+            case .no: then()
+            case .again:                                   // der Platz ist jetzt frei: denselben Titel noch einmal
+                guard let it = self.item, let u = self.startURL else { return }
+                self.play(u, item: it, kind: self.kind, title: self.title, art: self.art, fallback: self.startFallback, startAt: self.keepAt, keepAltState: true)
+            case .handled: break
+            }
+        }
+        return true
+    }
+
+    /// Verbindung loslassen, Titel aber behalten (für „Noch einmal versuchen“)
+    func halt() {
+        stallTask?.cancel(); vodWatch?.cancel()
+        statusObs = nil
+        player.pause(); player.replaceCurrentItem(with: nil)
+        stopVLC(); usingVLC = false; vlcSeek = nil
+        playing = false; buffering = false; error = nil
+    }
+
+    /// Denselben Titel noch einmal von vorn versuchen
+    func replay() {
+        guard let it = item, let u = startURL else { return }
+        play(u, item: it, kind: kind, title: title, art: art, fallback: startFallback, startAt: keepAt)
     }
 
     private func vlcStateName() -> String {
@@ -581,6 +630,8 @@ final class PlayerEngine: ObservableObject {
         player.replaceCurrentItem(with: nil)
         stopVLC()
         if SyncTap.enabled { SyncTap.shared.stop() }
+        playGen += 1; SameAcc.shared.started()
+        if gotPicture { SameAcc.shared.mark(); gotPicture = false }
         usingVLC = false
         vlcSeek = nil; frontResume = false; pausedSince = nil
         item = nil
@@ -746,6 +797,7 @@ struct PlayerScreen: View {
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var resume: ResumeBook
+    @ObservedObject private var same = SameAcc.shared
     @State private var osd = true
     @State private var hideTask: Task<Void, Never>?
     @State private var epgNow: EPGEntry?
@@ -845,8 +897,15 @@ struct PlayerScreen: View {
                 }
             }
             .onPlayPauseCommand { engine.toggle(); showOSD() }
+            .disabled(same.full != nil)
 
             if let m = menu { menuPanel(m) }
+            if let t = same.hint, same.full == nil {
+                SameAccHint(text: t).place(0, 46, 1920, 110, alignment: .center).transition(.opacity).allowsHitTesting(false)
+            }
+            if let f = same.full {
+                SameAccBox(full: f, retry: { engine.replay() }, back: { close() })
+            }
         }
         .onAppear {
             focused = true; showOSD()
@@ -855,7 +914,8 @@ struct PlayerScreen: View {
             }
         }
         .onExitCommand {
-            if menu != nil { withAnimation { menu = nil }; focused = true }
+            if same.full != nil { close() }
+            else if menu != nil { withAnimation { menu = nil }; focused = true }
             else if barFocus != nil { hideBar() }
             else if pop == "next" { nextCancelled = true }
             else { close() }
@@ -867,6 +927,7 @@ struct PlayerScreen: View {
             focused = true
         }
         .onChange(of: engine.item?.id) { _, _ in introDone = false; nextCancelled = false }
+        .onChange(of: same.full) { _, f in if f != nil { menu = nil } else { Task { @MainActor in try? await Task.sleep(nanoseconds: 80_000_000); focused = true } } }
         .onChange(of: barFocus) { _, f in if let f = f { barSel = f; showOSD() } }   // beim Wechseln in der Leiste nicht ausblenden
         .onChange(of: engine.index) { _, _ in introDone = false; nextCancelled = false }
         .task(id: pop) {

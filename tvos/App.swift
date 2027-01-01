@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum TVRoute: Hashable {
-    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, landsAsk, homeTiles, hidden, ownColor
+    case home, live, epg, epgNow, movies, series, seriesDetail(TVItem), movieDetail(TVItem), continueWatching, player, playlists, settings, favorites, search, football, profiles, nettest, lockCats, backup, guide, devcheck(Bool), chat, catchup(TVItem), account, lands, landsAsk, homeTiles, hidden, ownColor, handy
 }
 
 /// Bildschirm-Stapel wie auf Android: Menü-Taste der Fernbedienung = Zurück
@@ -53,6 +53,7 @@ struct RootView: View {
     @ObservedObject private var help = RemoteHelp.shared
     @ObservedObject private var backup = Backup.shared
     @ObservedObject private var reminders = Reminders.shared
+    @ObservedObject private var handy = Handy.shared
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -62,6 +63,11 @@ struct RootView: View {
                 ClockView().place(1400, 24, 480, 70, alignment: .topTrailing)
             }
             HelpBanner().place(460, 14, 1000, 56, alignment: .top)
+            if let f = handy.flash {
+                Text(f).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
+                    .background(Capsule().fill(.black.opacity(0.85))).overlay(Capsule().stroke(UI.tan(0.5), lineWidth: 1.5))
+                    .place(0, 990, 1920, 70, alignment: .center)
+            }
             if nav.top != .chat { ChatBanner().place(360, 84, 1200, 60, alignment: .top) }
             // Übertragene Sicherung (Auswahl) und Meldungen der Sicherung außerhalb des Sicherungs-Bildschirms
             if nav.top != .backup {
@@ -125,10 +131,11 @@ struct RootView: View {
         // Abgleich „Weiterschauen/Gesehen“: App wieder vorn, Startseite, Weiterschauen (höchstens einmal pro Minute)
         .onChange(of: phase) { _, p in
             if p == .active { engine.toForeground() } else if p == .background { engine.toBackground() }
-            if p == .active { resume.syncSoon(); Task { await TVTime.check(); await TVTime.detect(store) } } else if p == .background { resume.syncSoon(force: true, delay: 0) }
+            if p == .active { resume.syncSoon(); ListSync.shared.soon(); Task { await TVTime.check(); await TVTime.detect(store) } } else if p == .background { resume.syncSoon(force: true, delay: 0) }
         }
         .onChange(of: nav.top) { _, t in
             if t == .home || t == .continueWatching { resume.syncSoon() }
+            if t == .home || t == .favorites { ListSync.shared.soon() }
         }
         .task {
             guard !started else { return }
@@ -145,6 +152,9 @@ struct RootView: View {
             CastRx.shared.start(nav: nav, engine: engine, store: store)   // „Auf Fernseher“ vom Handy (gleiche Wiedergabeliste)
             if !TVStore.testMode { help.resume() }
             TVTime.load()
+            SameAcc.shared.store = store; SameAcc.shared.engine = engine
+            ListSync.shared.store = store
+            Handy.shared.store = store; Handy.shared.resume = resume; Handy.shared.engine = engine
             SupportChat.shared.start()                 // Antworten vom Support melden
             Reminders.shared.start()                   // gemerkte Sendungen: beim Start fragen, ob umgeschaltet wird
             RemoteFlags.start(nav: nav, store: store)   // Befehle aus dem Admin schon während des Ladens abholen
@@ -154,6 +164,8 @@ struct RootView: View {
             // Weiterschauen/Gesehen mit iPhone, Fire TV, Android … abgleichen (gleiche Zugangsdaten)
             resume.syncHost = { [weak store] in store?.syncAccount }
             resume.syncSoon(force: true)
+            // Favoriten und Ausgeblendetes ebenso
+            ListSync.shared.soon(force: true)
             // Neue Folgen bei Favoriten und angefangenen Serien
             let src = store.sourceName
             let favIds = store.series.filter { store.isFav($0, .series) }.map(\.id)
@@ -198,6 +210,7 @@ struct RootView: View {
         case .homeTiles: HomeTilesScreen()
         case .hidden: HiddenScreen()
         case .ownColor: OwnColorScreen()
+        case .handy: HandyScreen()
         }
     }
 
@@ -239,6 +252,24 @@ struct RootView: View {
         case "playlists": nav.reset(.playlists)
         case "account": nav.reset(.home); nav.push(.settings); nav.push(.account)
         case "settings": nav.reset(.home); nav.push(.settings)
+        case "handy": nav.reset(.home); nav.push(.settings); nav.push(.handy)
+        case "nettest": nav.reset(.home); nav.push(.settings); nav.push(.nettest)
+        case _ where s.hasPrefix("wahl"):                 // Auswahl-Fenster einer Zeile, z. B. „wahlbuffer“
+            nav.reset(.home); SettingsScreen.testChoice = String(s.dropFirst(4)); nav.push(.settings)
+        case "sameacc":
+            nav.reset(.home); nav.push(.live)
+            if let it = store.live.first, let u = store.url(it, .live) {
+                engine.items = store.live; engine.index = 0
+                engine.play(u, item: it, kind: .live); nav.push(.player)
+                Task { @MainActor in try? await Task.sleep(nanoseconds: 2_000_000_000); SameAcc.shared.full = SameAcc.Full(max: 1) }
+            }
+        case "samehint":
+            nav.reset(.home); nav.push(.live)
+            if let it = store.live.first, let u = store.url(it, .live) {
+                engine.items = store.live; engine.index = 0
+                engine.play(u, item: it, kind: .live); nav.push(.player)
+                Task { @MainActor in try? await Task.sleep(nanoseconds: 2_000_000_000); SameAcc.shared.hint = "2 von 2 Geräten auf deinem Zugang sind belegt" }
+            }
         case "guide": nav.reset(.home); nav.push(.settings); nav.push(.guide)
         case "lands": store.lands = []; nav.reset(.home); nav.push(.settings); nav.push(.lands)
         case "landsan": store.lands = ["DE", "AT", "TR"]; nav.reset(.home); nav.push(.settings); nav.push(.lands)
@@ -273,9 +304,9 @@ struct RootView: View {
             }
         case "favorites": nav.reset(.home); nav.push(.favorites)
         case "football": nav.reset(.home); nav.push(.football)
-        case "chat", "chatantwort", "chatschreiben":
+        case "chat", "chatantwort", "chatantwort2", "chatschreiben":
             if let ch = store.live.first { LastLive.item = ch; LastLive.at = Date() }
-            if s == "chatantwort" { SupportChat.shared.testMessages() }
+            if s.hasPrefix("chatantwort") { SupportChat.shared.testMessages() }
             nav.reset(.home); nav.push(.chat)
         case "profiles": nav.reset(.home); nav.push(.profiles)
         case "moviedetail": if let m = store.vod.first { nav.reset(.home); nav.push(.movies); nav.push(.movieDetail(m)) }

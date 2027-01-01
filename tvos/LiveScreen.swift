@@ -49,6 +49,7 @@ final class LiveMemo {
 struct LiveScreen: View {
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var nav: Nav
+    @ObservedObject private var same = SameAcc.shared
     @EnvironmentObject var engine: PlayerEngine
 
     enum F: Hashable { case search, cat(String), ch(Int), full, fav, prog }
@@ -262,6 +263,16 @@ struct LiveScreen: View {
             Color(rgb: 0x1c1d21)
             if engine.item != nil && engine.kind == .live {
                 VideoView(engine: engine)
+                if let f = same.full {
+                    VStack(spacing: 10) {
+                        Icon("users", 44).foregroundColor(UI.gold)
+                        Text("Es schaut schon jemand").font(UI.font(32, .bold))
+                        Text(SameAcc.only(f.max) + "\nSobald dort ausgemacht wird, geht es hier von selbst los.")
+                            .font(UI.font(22)).foregroundColor(UI.text.opacity(0.8)).multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 30).padding(.bottom, 90)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.85))
+                }
                 if engine.buffering { ProgressView().scaleEffect(1.6).tint(UI.gold).frame(maxWidth: .infinity, maxHeight: .infinity) }
             } else {
                 Text("OK drücken für die Vorschau").font(UI.font(30)).foregroundColor(UI.muted)

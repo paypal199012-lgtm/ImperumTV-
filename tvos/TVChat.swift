@@ -212,7 +212,7 @@ struct ChatScreen: View {
             chat.open = true; chat.banner = nil; openedAt = Date()
             if qr == nil { qr = QRCodeView.make(SupportChat.phoneLink(mac: store.device.mac, key: store.device.key)) }
             decide(); aim()
-            if TVStore.testMode, TVStore.env["IMPTV_SCREEN"] == "chatschreiben" { go(.write); return }
+            if TVStore.testMode, ["chatschreiben", "chatantwort2"].contains(TVStore.env["IMPTV_SCREEN"] ?? "") { go(.write); return }
             Task { await chat.poll(markRead: true); if !chosen { decide(); aim() } }
         }
         .onDisappear { chat.open = false }
@@ -349,6 +349,15 @@ struct ChatScreen: View {
 
     private var write: some View {
         VStack(alignment: .leading, spacing: 22) {
+            // Worauf antworte ich? Die letzte Antwort des Supports bleibt beim Schreiben stehen
+            if let m = last, m.fromSupport {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Support · " + SupportChat.time(m.at)).font(UI.font(19, .semibold)).foregroundColor(UI.gold2)
+                    Text(m.text).font(UI.font(25)).foregroundColor(UI.text).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 22).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.07)))
+            }
             TextField("Nachricht schreiben …", text: $text).font(UI.font(28)).onSubmit { send(text) }.focused($focus, equals: "text")
             Text("Mit dem Handy geht es schneller: Scanne den Code rechts.").font(UI.font(23)).foregroundColor(UI.muted)
             wide("send", chat.sending ? "Wird gesendet …" : "Senden") { send(text) }

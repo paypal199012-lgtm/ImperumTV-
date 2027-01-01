@@ -188,6 +188,17 @@ final class TVStore: ObservableObject {
     var landMemo: [MediaKind: (key: String, hidden: Set<String>, items: [TVItem])] = [:]
     /// ändert sich beim Entsperren der Kindersicherung (Listen neu zeichnen)
     @Published var unlockTick = 0
+    /// zählt Änderungen an der Reihenfolge der Favoriten (gemerkte Listen)
+    var favOrderGen = 0
+    func replaceFavorites(_ f: Set<String>) {
+        favorites = f
+        UserDefaults.standard.set(Array(f), forKey: favKeyName)
+    }
+    func replaceHidden(_ chans: Set<String>, _ cats: Set<String>) {
+        UserDefaults.standard.set(Array(chans), forKey: hiddenKey)
+        UserDefaults.standard.set(Array(cats), forKey: hiddenCatsKey)
+        landGen += 1; unlockTick += 1
+    }
     private var favKeyName: String { Profiles.currentId == "p0" ? "tv.favs" : "tv.favs." + Profiles.currentId }
 
     init() {
@@ -204,6 +215,7 @@ final class TVStore: ObservableObject {
     func clearFavorites() {
         favorites = []
         UserDefaults.standard.set([String](), forKey: favKeyName)
+        ListSync.shared.changed()
     }
 
     /// Adresse für den Verbindungstest (Server der Wiedergabeliste)
@@ -228,16 +240,19 @@ final class TVStore: ObservableObject {
     func hide(_ it: TVItem) {
         var h = hidden; h.insert("\(sourceName)|\(it.id)")
         UserDefaults.standard.set(Array(h), forKey: hiddenKey); unlockTick += 1
+        ListSync.shared.changed()
     }
     func setHidden(_ key: String, _ off: Bool) {
         var h = hidden
         if off { h.insert(key) } else { h.remove(key) }
         UserDefaults.standard.set(Array(h), forKey: hiddenKey); unlockTick += 1
+        ListSync.shared.changed()
     }
     func unhideAll() {
         UserDefaults.standard.set([String](), forKey: hiddenKey)
         UserDefaults.standard.set([String](), forKey: hiddenCatsKey)
         landGen += 1; unlockTick += 1
+        ListSync.shared.changed()
     }
 
     // Ausgeblendete Kategorien („live:DE | Nachrichten“) – nach Namen, damit sie nach dem Aktualisieren noch passen
@@ -248,6 +263,7 @@ final class TVStore: ObservableObject {
         if off { h.insert(key) } else { h.remove(key) }
         UserDefaults.standard.set(Array(h), forKey: hiddenCatsKey)
         landGen += 1; unlockTick += 1
+        ListSync.shared.changed()
     }
     func hideCat(_ kind: MediaKind, _ c: TVCat) { setCatHidden(kind.rawValue + ":" + c.name, true) }
     /// Kategorien ausblenden (nicht im Kinderprofil)
@@ -728,6 +744,7 @@ final class TVStore: ObservableObject {
         let k = favKey(item, kind)
         if favorites.contains(k) { favorites.remove(k) } else { favorites.insert(k) }
         UserDefaults.standard.set(Array(favorites), forKey: favKeyName)
+        ListSync.shared.changed()
     }
 
     /// Sender je Kategorie (einmal gezählt, bis sich die Liste ändert)

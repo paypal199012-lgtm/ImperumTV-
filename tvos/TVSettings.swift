@@ -184,31 +184,34 @@ struct PinPrompt: View {
 // MARK: - Einstellungen (Aufbau wie Android: Kopfkarte, drei Spalten, Aktionen unten)
 
 struct SettingsScreen: View {
-    /// Player-Wahl: Automatisch → Apple-Player → VLC → Automatisch
+    static func bufferName(_ m: String) -> String { m == "small" ? "Klein · 1 s" : m == "large" ? "Groß · 5 s" : "Normal · 2,5 s" }
+    /// Simulator-Test: dieses Auswahl-Fenster gleich öffnen
+    static var testChoice: String?
     static func engName(_ m: String) -> String { m == "vlc" ? "VLC" : m == "apple" ? "Apple-Player" : "Automatisch" }
-    static func nextEngine(_ m: String) -> String { m == "vlc" ? "auto" : m == "apple" ? "vlc" : "apple" }
 
     @EnvironmentObject var store: TVStore
     @EnvironmentObject var nav: Nav
     @EnvironmentObject var engine: PlayerEngine
     @ObservedObject private var help = RemoteHelp.shared
     @ObservedObject private var chat = SupportChat.shared
-    @ObservedObject private var genres = GenreBook.shared
+    @ObservedObject var genres = GenreBook.shared
     @ObservedObject private var backup = Backup.shared
+    @ObservedObject private var handy = Handy.shared
+    @State private var choice: String?
     @EnvironmentObject var resume: ResumeBook
-    @AppStorage("tv.theme") private var theme = "gold"
-    @AppStorage("tv.themeH") private var themeH = 40.0
-    @AppStorage("tv.clock") private var clock = "sec"
-    @AppStorage("tv.autonext") private var autoNext = true
-    @AppStorage("tv.intro") private var introBtn = true
-    @AppStorage("tv.clickZap") private var clickZap = true
-    @AppStorage("tv.netq") private var netq = "always"
+    @AppStorage("tv.theme") var theme = "gold"
+    @AppStorage("tv.clock") var clock = "sec"
+    @AppStorage("tv.autonext") var autoNext = true
+    @AppStorage("tv.intro") var introBtn = true
+    @AppStorage("tv.clickZap") var clickZap = true
+    @AppStorage("tv.netq") var netq = "always"
     @State private var pinMode: String?          // "set", "check-off"
     @State private var note: String?
     @FocusState private var focus: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
             Text("Einstellungen").font(UI.font(40, .bold)).foregroundColor(UI.gold).place(70, 34, 900, 56)
 
             header.place(70, 110, 1780, 168)
@@ -217,73 +220,27 @@ struct SettingsScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
             HStack(alignment: .top, spacing: 30) {
                 section("play", "Wiedergabe") {
-                    row("tv", "Live-Format", store.liveExt.uppercased() == "TS" ? "TS" : "HLS") {
-                        store.liveExt = store.liveExt == "ts" ? "m3u8" : "ts"
-                    }
-                    row("play", "Player Live TV", Self.engName(engine.liveEngine)) {
-                        engine.liveEngine = Self.nextEngine(engine.liveEngine)
-                    }
-                    row("list", "Doppelte Filme & Serien", MovieDups.shared.label) {
-                        MovieDups.shared.nextMode()
-                        switch MovieDups.shared.mode {
-                        case .ask: show("Gleiche Filme und Serien (4K, HD, Deutsch, Englisch …) als eine Kachel – beim Öffnen wählst du die Fassung")
-                        case .auto: show("Gleiche Filme und Serien als eine Kachel – die beste Fassung startet direkt")
-                        case .off: show("Alle Fassungen einzeln")
-                        }
-                    }
-                    row("tv", "Sender zusammenfassen", store.mergeOn ? "An" : "Aus") {
-                        store.mergeOn.toggle()
-                        show(store.mergeOn ? "Gleiche Sender in mehreren Qualitäten stehen nur noch einmal da" : "Alle Qualitäten einzeln")
-                    }
-                    row("tv", "Ersatzsender", engine.autoAlt ? "An · nach " + String(format: "%g", engine.altWait).replacingOccurrences(of: ".", with: ",") + " s" : "Aus") {
-                        // Aus → 1 s → 1,5 s → 2 s → 3 s → Aus
-                        if !engine.autoAlt { engine.autoAlt = true; engine.altWait = 1 }
-                        else if engine.altWait < 1.5 { engine.altWait = 1.5 }
-                        else if engine.altWait < 2 { engine.altWait = 2 }
-                        else if engine.altWait < 3 { engine.altWait = 3 }
-                        else { engine.autoAlt = false }
-                    }
-                    row("up", "Puffer", engine.bufferMode == "small" ? "Klein · 1 s" : engine.bufferMode == "large" ? "Groß · 5 s" : "Normal · 2,5 s") {
-                        engine.bufferMode = engine.bufferMode == "normal" ? "large" : engine.bufferMode == "large" ? "small" : "normal"
-                    }
-                    row("play", "Player Filme & Serien", Self.engName(engine.vodEngine)) {
-                        engine.vodEngine = Self.nextEngine(engine.vodEngine)
-                    }
-                    row("next", "Nächste Folge", autoNext ? "An · 10 s" : "Aus") { autoNext.toggle() }
-                    row("next", "Intro überspringen", introBtn ? "An · 20 s" : "Aus") { introBtn.toggle() }
-                    row("tv", "Vollbild: Wischen", clickZap ? "Aus · nur Drücken" : "Schaltet um") { clickZap.toggle(); TVRemote.clickOnly = clickZap }
+                    row("sliders", "Live-Format", store.liveExt.uppercased() == "TS" ? "TS" : "HLS") { pick("format") }
+                    row("playc", "Player Live TV", Self.engName(engine.liveEngine)) { pick("live") }
+                    row("series", "Player Filme & Serien", Self.engName(engine.vodEngine)) { pick("vod") }
+                    row("merge", "Sender zusammenfassen", store.mergeOn ? "An" : "Aus") { pick("merge") }
+                    row("swap", "Ersatzsender", engine.autoAlt ? "An · nach " + String(format: "%g", engine.altWait).replacingOccurrences(of: ".", with: ",") + " s" : "Aus") { pick("alt") }
+                    row("drop", "Puffer", Self.bufferName(engine.bufferMode)) { pick("buffer") }
+                    row("next", "Nächste Folge", autoNext ? "An · 10 s" : "Aus") { pick("next") }
+                    row("ff", "Intro überspringen", introBtn ? "An" : "Aus") { pick("intro") }
+                    row("full", "Vollbild: Wischen", clickZap ? "Aus · nur Drücken" : "Schaltet um") { pick("swipe") }
+                    row("moon", "Schlaf-Timer", engine.sleepAt.map { "noch \(max(1, Int($0.timeIntervalSinceNow / 60))) Min" } ?? "Aus") { pick("sleep") }
                 }
-                section("clock", "Anzeige & Familie") {
+                section("tv", "Anzeige & Familie") {
                     Group {
                         row("globe", "Länder", store.landLabel) { nav.push(.lands) }
                         if HomeTiles.can { row("grid", "Kacheln auf der Startseite", HomeTiles.label) { nav.push(.homeTiles) } }
                     }
-                    row("list", "Genres sammeln", genres.status) {
-                        genres.on.toggle()
-                        show(genres.on ? "Die App holt im Hintergrund die Genres aller Filme (eine Abfrage pro Sekunde)" : "Genres sammeln: aus")
-                    }
-                    row("tv", "Farbthema", Theme.current.name) {
-                        let ids = Theme.ids
-                        let i = ids.firstIndex(of: Theme.currentId) ?? 0
-                        Theme.currentId = ids[(i + 1) % ids.count]
-                        theme = Theme.currentId
-                        resume.lookChanged()
-                    }
-                    if theme == "custom" {
-                        row("drop", "Eigene Farbe einstellen", "\(Int(themeH))°") { nav.push(.ownColor) }
-                    }
-                    row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") {
-                        clock = clock == "sec" ? "min" : clock == "min" ? "off" : "sec"
-                    }
-                    row("speed", "Verbindungsanzeige", netq == "always" ? "Immer" : netq == "problems" ? "Bei Problemen" : "Aus") {
-                        netq = netq == "always" ? "problems" : netq == "problems" ? "off" : "always"
-                    }
-                    row("clock", "Schlaf-Timer", engine.sleepAt.map { "noch \(max(1, Int($0.timeIntervalSinceNow / 60))) Min" } ?? "Aus") {
-                        let steps: [Int] = [0, 30, 60, 90, 120]
-                        let cur = engine.sleepAt.map { Int(($0.timeIntervalSinceNow / 60).rounded()) } ?? 0
-                        let next = steps.first { $0 > cur + 1 } ?? 0
-                        engine.sleepAt = next == 0 ? nil : Date().addingTimeInterval(Double(next) * 60)
-                    }
+                    row("tag", "Genres sammeln", genres.status) { pick("genres") }
+                    row("copy", "Doppelte Filme & Serien", MovieDups.shared.label) { pick("dups") }
+                    row("paint", "Farbthema", Theme.current.name) { pick("theme") }
+                    row("clock", "Uhrzeit oben rechts", clock == "sec" ? "Mit Sekunden" : clock == "min" ? "Ohne Sekunden" : "Aus") { pick("clock") }
+                    row("bars", "Verbindungsanzeige", netq == "always" ? "Immer" : netq == "problems" ? "Bei Problemen" : "Aus") { pick("netq") }
                     row("lock", "Kinderschutz", Parental.hasPin ? "An" : "Aus") {
                         if Parental.hasPin { nav.push(.lockCats) } else { pinMode = "set" }
                     }
@@ -291,19 +248,28 @@ struct SettingsScreen: View {
                     row("users", "Profile", Profiles.list.count > 1 ? Profiles.current.name : "Aus") { nav.push(.profiles) }
                 }
                 section("shield", "Konto") {
-                    row("list", "Wiedergabelisten", "Wechseln") { nav.push(.playlists) }
-                    row("up", "Sicherung", backup.missing ? "nicht eingerichtet" : backup.lastText) { nav.push(.backup) }
-                    row("list", "Was kann ImperumTV?", "") { nav.push(.guide) }
-                    row("speed", "Gerät prüfen", DevCheck.saved.map { "Geprüft am " + Date(timeIntervalSince1970: $0.at).formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) } ?? "") { nav.push(.devcheck(false)) }
-                    row("list", "Support-Chat", chat.unread > 0 ? "\(chat.unread) neu" : "Schreib uns") { nav.push(.chat) }
+                    Group {
+                        row("list", "Wiedergabelisten", "Wechseln") { nav.push(.playlists) }
+                        if handy.available {
+                            row("phone", "Am Handy bearbeiten", handy.connected ? "Verbunden" : "QR-Code") {
+                                if Parental.hasPin && !Parental.unlocked { pinMode = "handy" } else { nav.push(.handy) }
+                            }
+                        }
+                    }
+                    row("save", "Sicherung", backup.missing ? "nicht eingerichtet" : backup.lastText) { nav.push(.backup) }
+                    row("help", "Was kann ImperumTV?", "") { nav.push(.guide) }
+                    row("devok", "Gerät prüfen", DevCheck.saved.map { "Geprüft am " + Date(timeIntervalSince1970: $0.at).formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) } ?? "") { nav.push(.devcheck(false)) }
+                    row("msg", "Support-Chat", chat.unread > 0 ? "\(chat.unread) neu" : "Schreib uns") { nav.push(.chat) }
                     row("shield", "Fernhilfe", help.on ? "Läuft · Code \(help.codeText)" : "Support hilft") {
                         if help.on { help.askingStop = true } else { help.asking = true }
                     }
                     row("user", "Konto", store.expiry.map { "Abo bis " + $0.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) } ?? "Ansehen") { nav.push(.account) }
-                    row("resume", "Weiterschauen löschen", "\(resume.entries.count + resume.seen.count)") { resume.clearAll(); show("Weiterschauen und Gesehen gelöscht") }
-                    row("star", "Favoriten löschen", "\(store.favorites.count)") { store.clearFavorites(); show("Favoriten gelöscht") }
-                    if Parental.hasPin {
-                        row("lock", "Kinderschutz ausschalten", "PIN") { pinMode = "check-off" }
+                    Group {
+                        row("resume", "Weiterschauen löschen", "\(resume.entries.count + resume.seen.count)") { pick("delres") }
+                        row("star", "Favoriten löschen", "\(store.favorites.count)") { pick("delfav") }
+                        if Parental.hasPin {
+                            row("trash", "Kinderschutz ausschalten", "PIN") { pinMode = "check-off" }
+                        }
                     }
                 }
             }
@@ -318,17 +284,22 @@ struct SettingsScreen: View {
                 action("speed", "Verbindungstest", "Internet & Sender") { nav.push(.nettest) }
             }
             .place(70, 946, 1780, 104)
+            }
+            .frame(width: 1920, height: 1080)
+            .disabled(choice != nil || pinMode != nil)
 
             if let n = note {
                 Text(n).font(UI.font(26, .semibold)).padding(.horizontal, 30).padding(.vertical, 16)
                     .background(Capsule().fill(.black.opacity(0.85))).overlay(Capsule().stroke(UI.tan(0.5), lineWidth: 1.5))
                     .place(0, 860, 1920, 70, alignment: .center)
             }
+            if let c = choice, let m = menu(c) { ChoiceBox(choice: m.0) { closeChoice(m.1) } }
             if let m = pinMode {
-                PinPrompt(title: m == "set" ? "Neue PIN festlegen" : "PIN eingeben (Kinderschutz aus)") { pin in
+                PinPrompt(title: m == "set" ? "Neue PIN festlegen" : m == "handy" ? "PIN eingeben (Am Handy bearbeiten)" : "PIN eingeben (Kinderschutz aus)") { pin in
                     pinMode = nil
                     guard let pin = pin, pin.count >= 4, pin.allSatisfy(\.isNumber) else { if pin != nil { show("Die PIN braucht 4 Ziffern") }; return }
                     if m == "set" { Parental.pinHash = Parental.hash(pin); show("Kinderschutz an") }
+                    else if m == "handy" { if Parental.check(pin) { nav.push(.handy) } else { show("Falsche PIN") }; return }
                     else if Parental.check(pin) { Parental.pinHash = ""; show("Kinderschutz aus") }
                     else { show("Falsche PIN") }
                     store.objectWillChange.send()
@@ -338,10 +309,19 @@ struct SettingsScreen: View {
         .frame(width: 1920, height: 1080)
         .defaultFocus($focus, nav.lastFocus["settings"] ?? "Live-Format")
         .onAppear {
+            if let t = Self.testChoice { Self.testChoice = nil; choice = t; return }
             guard let f = nav.lastFocus["settings"] else { return }      // z. B. von der Länder-Frage direkt zur Zeile „Länder“
             nav.lastFocus["settings"] = nil
             DispatchQueue.main.async { focus = f }
         }
+    }
+
+    private func pick(_ id: String) { choice = id }
+
+    /// Auswahl-Fenster zu: Markierung zurück auf die Zeile
+    private func closeChoice(_ row: String) {
+        choice = nil
+        Task { @MainActor in try? await Task.sleep(nanoseconds: 60_000_000); focus = row }
     }
 
     // MARK: Kopfkarte
@@ -434,7 +414,7 @@ struct SettingsScreen: View {
             + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1") + ")"
     }
 
-    private func show(_ t: String) {
+    func show(_ t: String) {
         note = t
         Task { try? await Task.sleep(nanoseconds: 3_000_000_000); if note == t { note = nil } }
     }
@@ -556,79 +536,6 @@ struct LockCatsScreen: View {
             .place(60, 200, 1800, 860)
         }
         .frame(width: 1920, height: 1080)
-    }
-}
-
-// MARK: - Verbindungstest
-
-struct NetTestScreen: View {
-    @EnvironmentObject var store: TVStore
-    @State private var lines: [(String, String, Bool?)] = []
-    @State private var running = false
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            ScreenTitle(text: "Verbindungstest")
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
-                    HStack(spacing: 20) {
-                        Text(l.2 == nil ? "…" : l.2! ? "✓" : "✕").font(UI.font(30, .bold))
-                            .foregroundColor(l.2 == nil ? UI.muted : l.2! ? Color(rgb: 0x7ee08a) : Color(rgb: 0xff8a7a)).frame(width: 40)
-                        Text(l.0).font(UI.font(28, .semibold)).frame(width: 520, alignment: .leading)
-                        Text(l.1).font(UI.font(26)).foregroundColor(UI.gold)
-                    }
-                }
-                Button { Task { await run() } } label: {
-                    Text(running ? "Test läuft …" : "Erneut testen").font(UI.font(26, .bold)).padding(.horizontal, 40).frame(height: 64)
-                }
-                .buttonStyle(GoldStyle(shape: AnyShape(Capsule()), normal: UI.gold, ring: false, solid: true))
-                .disabled(running)
-                .padding(.top, 30)
-            }
-            .place(200, 180, 1500, 800)
-        }
-        .frame(width: 1920, height: 1080)
-        .task { await run() }
-    }
-
-    private func run() async {
-        running = true
-        defer { running = false }
-        lines = [("Internet", "", nil), ("Geschwindigkeit", "", nil), ("Server der Wiedergabeliste", "", nil), ("Erster Sender", "", nil)]
-        // 1. Internet
-        let t0 = Date()
-        let ok = (try? await URLSession.shared.data(from: URL(string: "https://www.apple.com/library/test/success.html")!)) != nil
-        lines[0] = ("Internet", ok ? "verbunden · \(Int(Date().timeIntervalSince(t0) * 1000)) ms" : "keine Verbindung", ok)
-        // 2. Geschwindigkeit (8 MB laden)
-        let t1 = Date()
-        if let res = try? await URLSession.shared.data(from: URL(string: "https://speed.cloudflare.com/__down?bytes=8000000")!) {
-            let d = res.0
-            let secs = max(0.05, Date().timeIntervalSince(t1))
-            let mbit = Double(d.count) * 8 / secs / 1_000_000
-            lines[1] = ("Geschwindigkeit", String(format: "%.0f Mbit/s", mbit) + (mbit < 15 ? " · für HD knapp" : ""), mbit >= 15)
-        } else { lines[1] = ("Geschwindigkeit", "nicht messbar", false) }
-        // 3. Server
-        if let u = store.serverTestURL {
-            let t2 = Date()
-            var req = URLRequest(url: u); req.timeoutInterval = 15
-            req.setValue(TVStore.userAgent, forHTTPHeaderField: "User-Agent")
-            if let res = try? await URLSession.shared.data(for: req), let h = res.1 as? HTTPURLResponse {
-                let ms = Int(Date().timeIntervalSince(t2) * 1000)
-                lines[2] = ("Server der Wiedergabeliste", "Antwort \(h.statusCode) · \(ms) ms", (200..<400).contains(h.statusCode))
-            } else { lines[2] = ("Server der Wiedergabeliste", "antwortet nicht", false) }
-        } else { lines[2] = ("Server der Wiedergabeliste", "keine Liste gewählt", nil) }
-        // 4. Erster Sender
-        if let ch = store.live.first, let u = store.url(ch, .live) {
-            let t3 = Date()
-            var req = URLRequest(url: u); req.timeoutInterval = 15
-            req.setValue(TVStore.userAgent, forHTTPHeaderField: "User-Agent")
-            req.setValue("bytes=0-200000", forHTTPHeaderField: "Range")
-            if let res = try? await URLSession.shared.data(for: req), let h = res.1 as? HTTPURLResponse {
-                let d = res.0
-                let ms = Int(Date().timeIntervalSince(t3) * 1000)
-                lines[3] = ("Erster Sender", "\(ch.name) · \(h.statusCode) · \(ms) ms · \(d.count / 1024) KB", (200..<400).contains(h.statusCode))
-            } else { lines[3] = ("Erster Sender", "\(ch.name) antwortet nicht", false) }
-        } else { lines[3] = ("Erster Sender", "keine Sender", nil) }
     }
 }
 
