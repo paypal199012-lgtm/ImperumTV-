@@ -18497,7 +18497,7 @@
         /** locked = ohne QR-Code verbunden und Kinderschutz an: erst die PIN am Handy, vorher geht nichts raus */
         start: function (locked) {
             if (this.on) return;
-            this.on = true; this.kurz = {}; this.kurzJs = ''; this.remote = !!locked; this.pinTry = 0; this.tok = this.token(); this.done = 0; this.phone = null; this.sent = ''; this.find = null; this.fails = 0; this.dirty = true; this.sentAt = 0; this.since = Date.now();
+            this.on = true; this.kurz = {}; this.kurzJs = ''; this.remote = !!locked; this.pinTry = 0; this.tok = this.token(); this.done = 0; this.phone = null; this.sent = ''; this.find = null; this.fails = 0; this.dirty = true; this.sentAt = 0; this.since = Date.now(); this.prof = ''; this.gen = Storage.gen;
             this.tick();
         },
         stop: function () {
@@ -18512,7 +18512,10 @@
             clearTimeout(this.timer);
             // Fenster zu und kein Handy da (oder 2 Stunden um): beenden
             if (Profiles.isKids() || (!open && !this.connected() && Date.now() - this.since > 60000) || Date.now() - this.since > 7200000) { this.stop(); return; }
-            var loaded = (Data.moviesLoaded ? 1 : 0) + (Data.seriesLoaded ? 2 : 0);
+            var loaded = (Data.moviesLoaded ? 1 : 0) + (Data.seriesLoaded ? 2 : 0), tok = this.tok, prof = Profiles.curId(), neu = this.prof && this.prof !== prof;
+            if (neu) this.sent = '';                                                       // anderes Profil am Fernseher: sofort den neuen Stand schicken
+            if (this.gen !== Storage.gen) { this.gen = Storage.gen; this.dirty = true; }    // am Fernseher selbst etwas geändert
+            this.prof = prof;
             if (!this.sent || loaded !== this.loaded || (this.dirty && Date.now() - this.sentAt > 6000) || Date.now() - this.sentAt > 300000) {
                 try { st = this.state(); js = JSON.stringify(st); } catch (e) { st = null; }
                 if (js && js === this.sent) st = null; else if (st) this.sent = js;
@@ -18526,13 +18529,15 @@
             Remote.rpc('handy_tv', { p_mac: Device.mac, p_key: Device.key, p_tok: this.tok, p_state: st, p_find: fd, p_done: this.done, p_end: false }).then(function (r) {
                 self.busy = false;
                 if (!self.on) return;
-                if (!r || r.ok === false) { self.kurzJs = ''; if (r && r.error === 'neu') { self.sent = ''; self.done = 0; } self.fail(); return; }
+                if (tok !== self.tok) { self.tick(); return; }                            // Antwort einer schon beendeten Verbindung
+                if (!r || r.ok === false) { self.kurzJs = ''; self.sent = ''; if (r && r.error === 'neu') { self.sent = ''; self.done = 0; } self.fail(); return; }
                 self.fails = 0; self.missing = false;
                 var was = self.connected(), did = 0, act = false;
                 self.phone = r.phone === null || r.phone === undefined ? null : +r.phone;
                 (r.ops || []).forEach(function (o) {
                     if (!(o.n > self.done)) return;
                     self.done = o.n;
+                    if (neu || Profiles.curId() !== prof) return;                                                       // galt noch dem vorherigen Profil
                     try { self.run(o); if (!/^(find|key|text|epg|film|chans|play|search)$/.test(o.t)) did++; else act = true; } catch (e) { /* ein Wunsch darf die anderen nicht aufhalten */ }
                 });
                 if (self.connected() !== was) { self.draw(); if (!was) toast(T("Handy verbunden"), 3000); }
@@ -18540,7 +18545,7 @@
                 var gap = self.connected() ? 1300 : open ? 2000 : 5000;
                 if (did || act || self.again) { self.again = false; gap = act && !did ? 120 : 250; }          // gleich melden, dass es erledigt ist
                 self.timer = setTimeout(function () { self.tick(); }, gap);
-            }, function (e) { self.busy = false; self.kurzJs = ''; if (e && e.status === 404) self.missing = true; self.fail(); });
+            }, function (e) { self.busy = false; if (tok !== self.tok) { if (self.on) self.tick(); return; } self.kurzJs = ''; self.sent = ''; if (e && e.status === 404) self.missing = true; self.fail(); });
         },
         fail: function () {
             var self = this;

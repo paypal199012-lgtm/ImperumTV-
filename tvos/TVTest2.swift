@@ -36,9 +36,19 @@ import Foundation
             h.perform(["t": "key", "k": "home"]); await w(1); ck(nav.top == .home, "home")
             h.perform(["t": "key", "k": "down"]); await w(0.7); h.perform(["t": "key", "k": "right"]); await w(0.7)
             h.perform(["t": "key", "k": "ok"]); await w(1.2); NSLog("PRUEF nach runter/rechts/OK: %@", "\(nav.top)"); ck(nav.top != .home, "OK auf der Startseite")
+            NSLog("PRUEF Teil 1 FERTIG %d von %d gut", n - bad, n)
+        }
+    }
+    static func zwei(_ st: TVStore, _ rb: ResumeBook, _ e: PlayerEngine, _ nav: Nav) {
+        var bad = 0, n = 0
+        func ck(_ ok: Bool, _ t: String) { n += 1; if !ok { bad += 1; NSLog("PRUEF FEHLER %@", t) } }
+        func w(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+        let src = st.sourceName, h = Handy.shared, a = st.live[0], cat = st.liveCats.first { $0.id == a.cat }?.name ?? ""
+        Task {
+            nav.reset(.home); h.start()
             // Film starten, pausieren, spulen
             let m = st.vod[0]
-            h.perform(["t": "play", "k": "movie:\(m.id)"]); await w(5)
+            h.perform(["t": "play", "k": "movie:\(m.id)"]); await w(4)
             ck(nav.top == .player && e.kind == .movie, "play film")
             let p0 = e.playing; h.perform(["t": "key", "k": "play"]); await w(0.8); ck(e.playing != p0, "pause"); h.perform(["t": "key", "k": "play"]); await w(0.5)
             let q = e.position; h.perform(["t": "key", "k": "ff"]); await w(2); NSLog("PRUEF ff %f -> %f von %f", q, e.position, e.duration)
@@ -50,8 +60,8 @@ import Foundation
             // Schlaf-Timer
             h.perform(["t": "sleep", "v": 45]); ck(abs((e.sleepAt?.timeIntervalSinceNow ?? 0) - 2700) < 5, "sleep"); h.perform(["t": "sleep", "v": 0]); ck(e.sleepAt == nil, "sleep aus")
             // Filmseite und Programm
-            h.perform(["t": "film", "k": "movie:\(m.id)", "id": 9]); await w(3); ck((h.short["film"] as? [String: Any])?["id"] as? Int == 9, "film")
-            h.perform(["t": "epg", "k": "now", "id": 11]); await w(4); ck((h.short["epg"] as? [String: Any])?["id"] as? Int == 11, "epg")
+            h.perform(["t": "film", "k": "movie:\(m.id)", "id": 9]); await w(1.5); ck((h.short["film"] as? [String: Any])?["id"] as? Int == 9, "film")
+            h.perform(["t": "epg", "k": "now", "id": 11]); await w(2); ck((h.short["epg"] as? [String: Any])?["id"] as? Int == 11, "epg")
             ck(JSONSerialization.isValidJSONObject(h.short), "kurz JSON")
             NSLog("PRUEF epg %@", "\(h.short["epg"] ?? "-")".prefix(300).description)
             // Erinnerung
@@ -74,7 +84,7 @@ import Foundation
             for _ in 0..<6 { h.perform(["t": "pin", "v": "0y0y"]) }; ck((h.state()["bad"] as? Int) == 5, "PIN höchstens 5")
             h.start(); ck(h.state()["favs"] != nil, "am Fernseher geöffnet: frei")
             h.stop(); st.setFavKeys(src, []); st.replaceHidden([], []); e.stop(); nav.reset(.home)
-            NSLog("PRUEF FERTIG %d von %d gut", n - bad, n)
+            NSLog("PRUEF Teil 2 FERTIG %d von %d gut", n - bad, n)
         }
     }
 }

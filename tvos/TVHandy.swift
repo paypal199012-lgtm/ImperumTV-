@@ -40,6 +40,9 @@ final class Handy: ObservableObject {
     private var pinTry = 0
     private var busy = false
     private var again = false
+    /// Profil und eigene Änderungen am Fernseher beim letzten Durchgang
+    private var prof = ""
+    private var mark = 0
 
     var available: Bool {
         guard let st = store, !Profiles.isKids else { return false }
@@ -62,7 +65,7 @@ final class Handy: ObservableObject {
         guard !on else { if !lock && locked { locked = false; pinTry = 0; sent = Data(); dirty = true }; return }
         locked = lock; pinTry = 0; short = [:]; shortSent = Data()
         on = true; token = Self.newToken(); done = 0; phone = nil; fails = 0; missing = false; bad = false; connected = false
-        sent = Data(); sentAt = .distantPast; dirty = true; since = Date()
+        sent = Data(); sentAt = .distantPast; dirty = true; since = Date(); prof = ""
         guard !TVStore.testMode else { return }
         run()
     }
@@ -78,7 +81,7 @@ final class Handy: ObservableObject {
                 self.busy = true
                 var gap = await self.tick()
                 self.busy = false
-                if self.again { self.again = false; gap = min(gap, 0.05) }
+                if self.again { self.again = false; gap = self.on ? 0.05 : 0 }
                 if gap <= 0 { return }
                 // neuer Task, damit ein Anstoß währenddessen die Pause abkürzen kann, ohne eine laufende Anfrage abzubrechen
                 self.run(after: gap)
@@ -114,7 +117,11 @@ final class Handy: ObservableObject {
         guard let st = store else { stop(); return 0 }
         var body: Any = NSNull()
         let now = st.live.count + st.vod.count + st.series.count
-        let age = Date().timeIntervalSince(sentAt)
+        let age = Date().timeIntervalSince(sentAt), tok = token, who = Profiles.currentId, neu = !prof.isEmpty && prof != who
+        if neu { sent = Data() }                                   // anderes Profil am Fernseher: sofort den neuen Stand schicken
+        prof = who
+        let m = ownMark(st)
+        if m != mark { mark = m; dirty = true }                    // am Fernseher selbst etwas geändert
         if sent.isEmpty || now != counts || (dirty && age > 6) || age > 300 {
             let s = state()
             if let d = try? JSONSerialization.data(withJSONObject: s, options: [.sortedKeys]), d != sent { body = s; sent = d }
@@ -132,9 +139,10 @@ final class Handy: ObservableObject {
             let d = try await RemoteAPI.rpc("handy_tv", ["p_mac": ids.mac, "p_key": ids.key, "p_tok": token, "p_state": body,
                                                          "p_find": f ?? NSNull(), "p_done": done, "p_end": false])
             guard on else { return 0 }
+            guard tok == token else { return 0.05 }                // Antwort einer schon beendeten Verbindung
             let r = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any]) ?? [:]
             if (r["ok"] as? Bool) != true {
-                shortSent = Data()
+                shortSent = Data(); sent = Data()
                 if (r["error"] as? String) == "neu" { sent = Data(); done = 0 }
                 return failed()
             }
@@ -145,6 +153,7 @@ final class Handy: ObservableObject {
                 let n = (o["n"] as? NSNumber)?.intValue ?? 0
                 guard n > done else { continue }
                 done = n
+                if neu || Profiles.currentId != who { continue }                                 // galt noch dem vorherigen Profil
                 if ["find", "key", "text", "epg", "film", "chans", "play", "search"].contains(o["t"] as? String ?? "") { quick = true } else { did += 1 }
                 perform(o)
             }
@@ -156,9 +165,19 @@ final class Handy: ObservableObject {
             return did > 0 ? 0.25 : quick ? 0.12 : connected ? 1.3 : windowOpen ? 2 : 5
         } catch {
             if let e = error as? RemoteError, e.isMissingFunction { missing = true }
-            shortSent = Data()
+            guard tok == token else { return on ? 0.05 : 0 }
+            shortSent = Data(); sent = Data()
             return failed()
         }
+    }
+
+    /// Kennzahl über alles, was man am Fernseher selbst ändern kann und was am Handy zu sehen ist
+    private func ownMark(_ st: TVStore) -> Int {
+        var h = Hasher()
+        let src = st.sourceName
+        h.combine(st.favKeys(src)); h.combine(st.hiddenKeys(src)); h.combine(st.lands.sorted()); h.combine(HomeTiles.current.sorted())
+        h.combine(Theme.currentId); h.combine(Profiles.list.map(\.name)); h.combine((try? JSONSerialization.data(withJSONObject: sets())) ?? Data())
+        return h.finalize()
     }
 
     private func failed() -> Double {
@@ -658,7 +677,11 @@ struct HandyScreen: View {
         .shadow(color: .black.opacity(0.7), radius: 40, y: 20)
         .place(0, 0, 1920, 1080, alignment: .center)
         .defaultFocus($focus, "ok")
-        .onAppear { handy.start(); handy.windowOpen = true; qr = QRCodeView.make(handy.link) }
+        .onAppear { handy.start(); handy.windowOpen = true; qr = QRCodeView.make(handy.link)
+            #if DEBUG
+            if HandyScreen.probe { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { load() } }
+            #endif
+        }
         .onDisappear { handy.windowOpen = false; ListSync.shared.soon(force: true) }
     }
 
