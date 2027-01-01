@@ -49,6 +49,35 @@ final class SameAcc: ObservableObject {
               let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], (o["ok"] as? Bool) == true else { return -1 }
         return (o["n"] as? NSNumber)?.intValue ?? 0
     }
+    private var onAt = Date.distantPast
+    private var onAcc = ""
+    private var beatTask: Task<Void, Never>?
+    /// Unserem Server nur sagen, DASS mit diesem Zugang gerade etwas läuft (nie, was) – sonst sehen andere ImperumTV-Geräte dieses hier nicht.
+    /// Alle 4 Minuten erneuert, beim Ausschalten zurückgenommen, sonst vergisst es der Server nach 6 Minuten.
+    private func beat(_ eng: PlayerEngine, _ gen: Int) {
+        beatTask?.cancel()
+        beatTask = Task { [weak self, weak eng] in
+            while let self = self, self.alive(eng, gen) {
+                if let acc = self.store?.syncAccount?.acc, acc != self.onAcc || Date().timeIntervalSince(self.onAt) >= 235 {
+                    self.onAt = Date(); self.onAcc = acc
+                    let ids = DeviceIdentity.load()
+                    _ = try? await RemoteAPI.rpc("acc_on", ["p_mac": ids.mac, "p_key": ids.key, "p_acc": acc, "p_on": true])
+                }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
+    }
+    private func beatOff() {
+        beatTask?.cancel()
+        guard !onAcc.isEmpty else { return }
+        beatTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)                // nur umgeschaltet: nicht erst ab- und wieder anmelden
+            guard let self = self, !Task.isCancelled else { return }
+            self.onAcc = ""; self.onAt = .distantPast
+            let ids = DeviceIdentity.load()
+            _ = try? await RemoteAPI.rpc("acc_on", ["p_mac": ids.mac, "p_key": ids.key, "p_acc": "", "p_on": false])
+        }
+    }
     private func look() async -> (v: Verdict, max: Int) {
         async let a = ask()
         async let b = others()
@@ -115,6 +144,7 @@ final class SameAcc: ObservableObject {
     /// Neue Wiedergabe begonnen oder angehalten
     func started() {
         waitTask?.cancel(); watchTask?.cancel()
+        beatOff()
         if full != nil { full = nil }
         if hint != nil { hint = nil }
     }
@@ -124,6 +154,7 @@ final class SameAcc: ObservableObject {
         guard !TVStore.testMode, account != nil else { return }
         let gen = eng.playGen, clean = Date().timeIntervalSince(ownAt) >= 60
         mark()
+        beat(eng, gen)
         watchTask?.cancel()
         watchTask = Task { [weak self, weak eng] in
             try? await Task.sleep(nanoseconds: 3_500_000_000)

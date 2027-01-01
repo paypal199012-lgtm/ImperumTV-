@@ -3899,12 +3899,35 @@
                 self.later(g);
             });
         },
+        /**
+         * iPhone/iPad/Mac: unserem Server nur sagen, DASS mit diesem Zugang gerade etwas läuft (nie, was) – sonst sehen andere
+         * ImperumTV-Geräte dieses hier nicht. Alle 4 Minuten erneuert, beim Ausschalten zurückgenommen, sonst nach 6 Minuten vergessen.
+         */
+        onAt: 0, offT: null,
+        beat: function (on) {
+            var a = Api.acc, self = this;
+            if (AB || !Device.validMac(Device.mac) || !Device.validKey(Device.key)) return;
+            clearTimeout(this.offT);
+            if (!on) {
+                if (!this.onAt) return;
+                this.offT = setTimeout(function () {                   // nur umgeschaltet: nicht erst ab- und wieder anmelden
+                    if (self.real() || !self.onAt) return;
+                    self.onAt = 0;
+                    Remote.rpc('acc_on', { p_mac: Device.mac, p_key: Device.key, p_acc: '', p_on: false }).then(null, function () { /* läuft von selbst ab */ });
+                }, 6000);
+                return;
+            }
+            if (!a || a.demo || a.m3u || !a.username || (this.onAt && this.onK === this.key() && Date.now() - this.onAt < 235000)) return;
+            this.onAt = Date.now(); this.onK = this.key();
+            Remote.rpc('acc_on', { p_mac: Device.mac, p_key: Device.key, p_acc: FavSync.acc(), p_on: true }).then(null, function () { /* nur Hinweis für andere Geräte */ });
+        },
         /** Erstes Bild da: dann ist der Zugang für uns nicht voll */
-        picture: function () { if (this.real() && this.isFull(this._sure)) this.sure(null); },
+        picture: function () { if (this.real()) this.beat(true); if (this.real() && this.isFull(this._sure)) this.sure(null); },
         /** Player.stop */
         closed: function () {
             clearTimeout(this.t);
             if (this.real()) this.mark();
+            this.beat(false);
             this.gen++;
         },
         /** Es kam kein Bild: diesen Versuch nicht als „selbst geschaut“ zählen */
@@ -4014,7 +4037,7 @@
             });
         }
     };
-    setInterval(function () { try { if (SameAcc.real()) SameAcc.mark(); } catch (e) { /* egal */ } }, 60000);
+    setInterval(function () { try { if (SameAcc.real()) { SameAcc.mark(); SameAcc.beat(true); } } catch (e) { /* egal */ } }, 60000);
     setInterval(function () { try { if (Date.now() - (Nav.userAt || 0) < 180000) SameAcc.peek(); } catch (e) { /* egal */ } }, 45000);
 
     var Watch = {
