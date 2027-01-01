@@ -155,7 +155,7 @@ final class AirHLS: NSObject, URLSessionDataDelegate {
         // Verbindung weg: neu holen, das nächste Stück beginnt mit einer Lücke
         carry = Data(); cur = Data(); curStart = -1; lastPts = -1; haveKey = false; curGap = !segs.isEmpty || onSwitch != nil
         let g = gen
-        q.asyncAfter(deadline: .now() + fails == 1 ? 0.4 : min(5, Double(fails - 1))) { if self.gen == g { self.fetch() } }
+        q.asyncAfter(deadline: .now() + (fails == 1 ? 0.4 : min(5, Double(fails - 1)))) { if self.gen == g { self.fetch() } }
     }
 
     // MARK: TS zerlegen
