@@ -760,7 +760,7 @@ final class NativePlayer {
                 guard let self = self else { return }
                 self.av.allowsExternalPlayback = true
                 guard self.active, !self.useVLC, self.original == u else { return }
-                self.playAV(self.avURL(u))
+                self.playAV(self.airLocal ?? self.avURL(u))
                 self.airCheck()
             }
         }
@@ -776,7 +776,7 @@ final class NativePlayer {
         return "Player \(useVLC ? "VLC" : "Apple") · Bild extern \(av.isExternalPlaybackActive ? "ja" : "nein")\(airKicked ? " (nach Anstoß)" : "") · Status \(it?.status.rawValue ?? -1) · läuft \(av.timeControlStatus.rawValue)"
             + " · Größe \(safeInt(ps.width))x\(safeInt(ps.height)) · Spuren \(tr.joined(separator: ",")) · Regel \(ses.routeSharingPolicy.rawValue)"
             + " · Ausgang \(ses.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")) · gespiegelt \(UIScreen.main.isCaptured ? "ja" : "nein")"
-            + " · Fehler \(((it?.error as NSError?).map { "\($0.domain) \($0.code)" }) ?? "-") · Protokoll \(er.isEmpty ? "-" : er)"
+            + " · Fehler \(((it?.error as NSError?).map { "\($0.domain) \($0.code)" }) ?? "-") · Protokoll \(er.isEmpty ? "-" : er) · " + AirHLS.shared.info
     }
 
     /// Anruf/Siri: VLC selbst anhalten (den Apple-Player hält iOS an). true = es lief gerade etwas
@@ -874,7 +874,7 @@ final class NativePlayer {
             emit?("airinfo", "bleibt bei VLC · live \(isLive ? "ja" : "nein")/\(liveLike(url) ? "ja" : "nein") · Endung \(ext.isEmpty ? "keine" : ext) · Mitlesen \(SyncTap.enabled ? "an" : "aus") · schon gescheitert \(airBad.contains(url) ? "ja" : "nein")")
         }
         forceVLCNext = false; forceAVNext = false
-        if wantVLC { playVLC(url) } else { playAV(avURL(url)) }
+        if wantVLC { playVLC(url) } else if air && liveLike(url) { playAirLive(url) } else { playAV(avURL(url)) }
     }
 
     /// Live-Sender: der iPhone-Player kann HLS (.m3u8), aber keinen direkten TS-Strom
@@ -897,7 +897,8 @@ final class NativePlayer {
         useVLC = false
         av.volume = volume
         avView.isHidden = false; vlcView.isHidden = true
-        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: ua])
+        // Bei AirPlay ohne eigene Kennung: der Fernseher holt das Video selbst und kann sie nicht mitschicken
+        let asset = AVURLAsset(url: url, options: airWant ? nil : [AVURLAssetHTTPUserAgentKey: ua])
         let item = AVPlayerItem(asset: asset)
         videoOut = nil                       // Bildabgriff (Fernhilfe) erst auf Anfrage: ein angehängter Abgriff kann AirPlay-Bild verhindern
         item.preferredForwardBufferDuration = bufferMode == "small" ? 1 : bufferMode == "large" ? 8 : 3
@@ -928,6 +929,27 @@ final class NativePlayer {
         setBuffering(true)
     }
 
+    /// AirPlay, Live: Das iPhone holt den Sender und reicht ihn im WLAN an den Fernseher weiter (der kommt beim Anbieter selbst nicht durch)
+    private var airLocal: URL?
+    private func playAirLive(_ url: URL) {
+        useVLC = false
+        avView.isHidden = false; vlcView.isHidden = true
+        av.pause(); av.replaceCurrentItem(with: nil)
+        setBuffering(true)
+        airLocal = nil
+        var up = url                                  // immer der direkte TS-Strom, auch wenn HLS eingestellt ist
+        if up.pathExtension.lowercased() == "m3u8" { up = URL(string: up.absoluteString.replacingOccurrences(of: #"\.m3u8$"#, with: ".ts", options: .regularExpression)) ?? up }
+        AirHLS.shared.start(up, userAgent: ua) { [weak self] local in
+            guard let self = self, self.active, !self.useVLC, self.original == url else { return }
+            guard let l = local else {
+                self.emit?("airinfo", "Weiterreichen klappt nicht · " + AirHLS.shared.info)
+                self.airTries = 2; self.avFailed("Weiterreichen klappt nicht"); return
+            }
+            self.airLocal = l
+            self.playAV(l)
+        }
+    }
+
     /// Der iPhone-Player kann es nicht: einmal still mit VLC versuchen (VLC kann mehr Formate)
     private func avFailed(_ msg: String) {
         if airWant, let u = original, airCan(u) {
@@ -936,10 +958,11 @@ final class NativePlayer {
                 airTries += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     guard let self = self, self.active, !self.useVLC, self.original == u else { return }
-                    self.playAV(self.avURL(u))
+                    self.playAV(self.airLocal ?? self.avURL(u))
                 }
                 return
             }
+            emit?("airinfo", airInfo())
             airBad.insert(u)
             playVLC(u)
             emit?("airfail", msg)
@@ -956,6 +979,7 @@ final class NativePlayer {
 
     private func playVLC(_ url: URL) {
         useVLC = true
+        airLocal = nil; AirHLS.shared.stop()
         triedVLC = true
         av.pause(); av.replaceCurrentItem(with: nil)
         avView.isHidden = true; vlcView.isHidden = false
@@ -1042,6 +1066,7 @@ final class NativePlayer {
         av.pause(); av.replaceCurrentItem(with: nil)
         if useVLC { vlc.stop() }
         if SyncTap.enabled { SyncTap.shared.stop() }
+        airLocal = nil; AirHLS.shared.stop()
         host.isHidden = true
     }
 

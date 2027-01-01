@@ -18370,7 +18370,7 @@
                 if (Nav.top() !== scr) return;
                 var ms = Date.now() - t0;
                 if (ms > 1500 && Player.gotReady) { if (vlc()) self.airFail('VLC blieb aktiv'); else pick(); return; }
-                if (ms > 14000) { pick(); return; }
+                if (ms > 24000) { pick(); return; }
                 setTimeout(wait, 300);
             })();
         },
@@ -19427,7 +19427,7 @@
             if (self.startFails <= 2) { toast(T("Sender startet nicht – neuer Versuch …"), 3000); self.start(); return; }
             toast(T("Dieser Sender startet gerade nicht. Später noch einmal versuchen oder einen anderen Sender wählen."), 8000);
             self.showOverlay();
-        }, airOn() ? 15000 : 5000);
+        }, airOn() ? 30000 : 5000);
     };
     /** Auf denselben Sender in anderer Variante umschalten. true = umgeschaltet */
     PlayerScreen.prototype.tryAlt = function (why) {
