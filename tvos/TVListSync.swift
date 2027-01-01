@@ -14,6 +14,7 @@ final class ListSync {
     private var last = Date.distantPast
     private var task: Task<Void, Never>?
     private var markTask: Task<Void, Never>?
+    private var again = false
     private var applying = false
 
     struct Meta: Codable {
@@ -71,11 +72,13 @@ final class ListSync {
     }
 
     func run() async {
-        guard !busy, Profiles.currentId == "p0", let st = store, let host = st.syncAccount else { return }
+        if busy { again = true; return }                 // läuft gerade: gleich danach noch einmal
+        guard Profiles.currentId == "p0", let st = store, let host = st.syncAccount else { return }
         busy = true; last = Date()
         await sync("fav", host.acc, host.source)
         await sync("prefs", host.acc, host.source)
         busy = false
+        if again { again = false; soon(force: true, delay: 3) }
     }
 
     // MARK: Zusammenführen (wie FavSync.merge)
